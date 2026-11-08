@@ -1,0 +1,35 @@
+# Rust
+/services/api/target/
+**/*.rs.bk
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Node / prototype
+node_modules/
+dist/
+.vite/
+screenshots/
+*.local
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.iml
+
+# Editors and OS
+.idea/
+.DS_Store
+
+# Local databases and logs
+*.db
+*.db-journal
+*.log
+
+# JVM heap dumps
+*.hprof

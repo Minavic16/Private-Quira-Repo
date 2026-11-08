@@ -1,0 +1,34 @@
+name: quira_mobile
+description: Quira's Android-first Flutter learning application.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  path: ^1.9.0
+  sqflite: ^2.4.1
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+  sqflite_common_ffi: ^2.3.4
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest-Variable.ttf
+    - family: YoungSerif
+      fonts:
+        - asset: assets/fonts/YoungSerif-Regular.ttf
+          weight: 400
+    - family: QuiraSymbols
+      fonts:
+        - asset: assets/fonts/DejaVuSans.ttf

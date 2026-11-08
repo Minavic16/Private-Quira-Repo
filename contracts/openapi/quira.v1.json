@@ -1,0 +1,834 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Quira API",
+    "version": "0.2.0",
+    "description": "Quira's versioned HTTP contract. Phase 2 exposes operational probes, service metadata and read-only curriculum reference data. Learner, evidence, diagnosis and mastery mutations remain unexposed until authentication and the Phase 3 workflows are approved."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "Local development"
+    }
+  ],
+  "tags": [
+    {
+      "name": "health",
+      "description": "Operational probes. Unversioned by design."
+    },
+    {
+      "name": "meta",
+      "description": "Service metadata."
+    },
+    {
+      "name": "curriculum",
+      "description": "Read-only curriculum reference data. Contains no learner data."
+    }
+  ],
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": ["health"],
+        "operationId": "getLiveness",
+        "summary": "Report process liveness",
+        "description": "Returns 200 when the process can serve HTTP. Does not check the database.",
+        "responses": {
+          "200": {
+            "description": "The process is alive.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liveness"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": ["health"],
+        "operationId": "getReadiness",
+        "summary": "Report dependency readiness",
+        "description": "Returns 200 only when the database is configured and responds to a ping within the timeout. Otherwise returns 503 Problem Details.",
+        "responses": {
+          "200": {
+            "description": "The service is ready to handle requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/meta": {
+      "get": {
+        "tags": ["meta"],
+        "operationId": "getServiceMetadata",
+        "summary": "Report service and API versions",
+        "responses": {
+          "200": {
+            "description": "Service metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/curriculum/subjects": {
+      "get": {
+        "tags": ["curriculum"],
+        "operationId": "listCurriculumSubjects",
+        "summary": "List curriculum subjects",
+        "description": "Returns current, non-archived subjects. No learner data is returned. Curriculum records carry an alignment status so verified, inferred and unverified provenance remain distinguishable.",
+        "responses": {
+          "200": {
+            "description": "Current subjects.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectList"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/curriculum/subjects/{subject_id}": {
+      "get": {
+        "tags": ["curriculum"],
+        "operationId": "getCurriculumSubject",
+        "summary": "Get a subject with its topic outline",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subject and its current topics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/curriculum/topics/{topic_id}": {
+      "get": {
+        "tags": ["curriculum"],
+        "operationId": "getCurriculumTopic",
+        "summary": "Get a topic with its learning objectives",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TopicId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The topic and its current objectives.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/curriculum/objectives/{objective_id}": {
+      "get": {
+        "tags": ["curriculum"],
+        "operationId": "getCurriculumObjective",
+        "summary": "Get an objective with prerequisites, mastery criteria and external mappings",
+        "description": "Mastery criteria describe what evidence is required; they do not report a learner's mastery. External mappings expose CDG provenance and must not be treated as copied CDG records.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ObjectiveId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The objective and its assessment-design references.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectiveDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/curriculum/competencies": {
+      "get": {
+        "tags": ["curriculum"],
+        "operationId": "listCurriculumCompetencies",
+        "summary": "List competency definitions",
+        "responses": {
+          "200": {
+            "description": "Current competencies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetencyList"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "SubjectId": {
+        "name": "subject_id",
+        "in": "path",
+        "required": true,
+        "description": "Opaque server-generated subject identifier (UUID).",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "TopicId": {
+        "name": "topic_id",
+        "in": "path",
+        "required": true,
+        "description": "Opaque server-generated topic identifier (UUID).",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ObjectiveId": {
+        "name": "objective_id",
+        "in": "path",
+        "required": true,
+        "description": "Opaque server-generated learning-objective identifier (UUID).",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "responses": {
+      "InvalidRequest": {
+        "description": "The request is malformed, for example an identifier that is not a UUID.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The requested resource does not exist. The code is resource-specific, for example subject_not_found.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "The service is not ready, for example because the database or curriculum repository is not configured.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "An unexpected server failure. Internal details are logged, never returned.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Liveness": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "service", "version"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "service": {
+            "type": "string",
+            "const": "quira-api"
+          },
+          "version": {
+            "type": "string",
+            "description": "Crate version from Cargo.toml."
+          }
+        }
+      },
+      "Readiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "database"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready"
+          },
+          "database": {
+            "type": "string",
+            "const": "ok"
+          }
+        }
+      },
+      "ServiceMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service", "version", "api_version"],
+        "properties": {
+          "service": {
+            "type": "string",
+            "const": "quira-api"
+          },
+          "version": {
+            "type": "string",
+            "description": "Crate version from Cargo.toml."
+          },
+          "api_version": {
+            "type": "string",
+            "const": "v1"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "title", "status", "detail", "code"],
+        "description": "RFC 9457 Problem Details with a stable machine-readable code.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "Problem type URI. about:blank is used until a specific type is published."
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable code for client behaviour, for example not_found, subject_not_found, invalid_request or service_unavailable."
+          },
+          "field": {
+            "type": "string",
+            "description": "Present only for invalid_request and validation_failed problems."
+          }
+        }
+      },
+      "AlignmentStatus": {
+        "type": "string",
+        "enum": ["verified", "inferred", "unverified"],
+        "description": "Whether a curriculum relationship is directly supported, inferred, or not yet verified."
+      },
+      "CognitiveDemand": {
+        "type": "string",
+        "enum": ["remember", "understand", "apply", "analyze", "evaluate", "create"],
+        "description": "Bloom's revised cognitive process. It is not a difficulty scale."
+      },
+      "MasteryDimension": {
+        "type": "string",
+        "enum": [
+          "conceptual_understanding",
+          "procedural_competence",
+          "application",
+          "analysis_reasoning",
+          "transfer",
+          "retention",
+          "independence_reliability"
+        ],
+        "description": "Mastery is evaluated per objective and per dimension. There is no universal percentage."
+      },
+      "Subject": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "title",
+          "description",
+          "alignment_status",
+          "exam_context",
+          "cdg_subject_id",
+          "source_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "exam_context": {
+            "type": ["string", "null"],
+            "description": "Examination context such as jamb_utme, when known."
+          },
+          "alignment_status": {
+            "$ref": "#/components/schemas/AlignmentStatus"
+          },
+          "cdg_subject_id": {
+            "type": ["string", "null"],
+            "description": "External CDG subject identifier, when mapped."
+          },
+          "source_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          }
+        }
+      },
+      "Topic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "subject_id",
+          "parent_topic_id",
+          "code",
+          "title",
+          "description",
+          "display_order",
+          "alignment_status",
+          "cdg_ref"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parent_topic_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "display_order": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "alignment_status": {
+            "$ref": "#/components/schemas/AlignmentStatus"
+          },
+          "cdg_ref": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "LearningObjective": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "topic_id",
+          "code",
+          "statement",
+          "description",
+          "cognitive_demand",
+          "task_complexity",
+          "complexity_rationale",
+          "alignment_status",
+          "cdg_ref"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "topic_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "cognitive_demand": {
+            "$ref": "#/components/schemas/CognitiveDemand"
+          },
+          "task_complexity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Task complexity on a 1-5 scale, independent of cognitive demand and of a learner's experienced difficulty."
+          },
+          "complexity_rationale": {
+            "type": "string"
+          },
+          "alignment_status": {
+            "$ref": "#/components/schemas/AlignmentStatus"
+          },
+          "cdg_ref": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "Competency": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "code", "title", "description", "alignment_status"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "alignment_status": {
+            "$ref": "#/components/schemas/AlignmentStatus"
+          }
+        }
+      },
+      "ObjectivePrerequisite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "objective_id",
+          "prerequisite_objective_id",
+          "purpose",
+          "scope",
+          "scope_ref",
+          "origin",
+          "mapping_status",
+          "rationale"
+        ],
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prerequisite_objective_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": ["execute", "understand"]
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["all_relevant_methods", "specific_method", "specific_task_model"]
+          },
+          "scope_ref": {
+            "type": ["string", "null"]
+          },
+          "origin": {
+            "type": "string",
+            "enum": ["asserted", "derived"]
+          },
+          "mapping_status": {
+            "$ref": "#/components/schemas/AlignmentStatus"
+          },
+          "rationale": {
+            "type": "string"
+          }
+        }
+      },
+      "MasteryCriterion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "objective_id",
+          "dimension",
+          "criterion",
+          "required_evidence_count",
+          "required_distinct_sessions",
+          "minimum_delay_seconds",
+          "requires_transfer_context",
+          "policy_version"
+        ],
+        "description": "A definition of what would count as mastery evidence. It is not a learner's mastery result.",
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/MasteryDimension"
+          },
+          "criterion": {
+            "type": "string"
+          },
+          "required_evidence_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "required_distinct_sessions": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minimum_delay_seconds": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Required for retention criteria; null otherwise."
+          },
+          "requires_transfer_context": {
+            "type": "boolean"
+          },
+          "policy_version": {
+            "type": "string"
+          }
+        }
+      },
+      "ExternalMapping": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source_id",
+          "external_entity_type",
+          "external_id",
+          "mapping_status",
+          "confidence",
+          "provenance"
+        ],
+        "description": "A provenance-aware link to an external CDG record. The external record is referenced, not copied.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "external_entity_type": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "mapping_status": {
+            "$ref": "#/components/schemas/AlignmentStatus"
+          },
+          "confidence": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "provenance": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "External provenance document, including contract and activity identifiers."
+          }
+        }
+      },
+      "SubjectList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["count", "subjects"],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subject"
+            }
+          }
+        }
+      },
+      "SubjectDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["subject", "topics"],
+        "properties": {
+          "subject": {
+            "$ref": "#/components/schemas/Subject"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            }
+          }
+        }
+      },
+      "TopicDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "objectives"],
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/Topic"
+          },
+          "objectives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningObjective"
+            }
+          }
+        }
+      },
+      "ObjectiveDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["objective", "prerequisites", "mastery_criteria", "external_mappings"],
+        "properties": {
+          "objective": {
+            "$ref": "#/components/schemas/LearningObjective"
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObjectivePrerequisite"
+            }
+          },
+          "mastery_criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MasteryCriterion"
+            }
+          },
+          "external_mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalMapping"
+            }
+          }
+        }
+      },
+      "CompetencyList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["count", "competencies"],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "competencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Competency"
+            }
+          }
+        }
+      }
+    }
+  }
+}

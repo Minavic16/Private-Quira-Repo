@@ -1,0 +1,12 @@
+{
+  "name": "quira-ui-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Approved static HTML design reference for the Quira mobile application",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.15"
+  }
+}

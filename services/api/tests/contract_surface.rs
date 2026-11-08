@@ -1,0 +1,264 @@
+//! Static contract tests that do not require PostgreSQL, Flutter or Docker.
+//!
+//! They protect the parts of Phase 2 that can be checked from source alone: the
+//! declared schema surface, append-only history, educational CHECK constraints
+//! and the published OpenAPI document. The live database behaviour is exercised
+//! separately by the gated integration test.
+
+use std::collections::HashSet;
+
+use serde_json::Value;
+
+const FOUNDATION: &str = include_str!("../migrations/20261030000100_foundation.sql");
+const DOMAIN: &str = include_str!("../migrations/20261030000200_domain_foundation.sql");
+const OPENAPI: &str = include_str!("../../../contracts/openapi/quira.v1.json");
+
+const EXPECTED_TABLES: &[&str] = &[
+    "learner_profiles",
+    "curriculum_sources",
+    "subjects",
+    "topics",
+    "learning_objectives",
+    "competencies",
+    "objective_competencies",
+    "objective_prerequisites",
+    "misconception_catalog",
+    "mastery_criteria",
+    "questions",
+    "question_versions",
+    "assessment_criteria",
+    "learning_sessions",
+    "assessment_sessions",
+    "responses",
+    "response_interpretations",
+    "evidence_records",
+    "misconception_hypotheses",
+    "hypothesis_evidence",
+    "diagnostic_findings",
+    "diagnostic_finding_evidence",
+    "interventions",
+    "mastery_evaluations",
+    "mastery_dimension_evaluations",
+    "mastery_evidence",
+    "curriculum_external_refs",
+    "entity_status_transitions",
+    "audit_events",
+];
+
+#[test]
+fn the_phase_two_migration_declares_the_expected_schema() {
+    for table in EXPECTED_TABLES {
+        let declaration = format!("CREATE TABLE {table} (");
+        assert!(
+            DOMAIN.contains(&declaration),
+            "missing table declaration: {table}"
+        );
+    }
+
+    assert!(FOUNDATION.contains("CREATE TABLE IF NOT EXISTS app_metadata"));
+    assert!(DOMAIN.contains(
+        "INSERT INTO app_metadata (key, value)\nVALUES ('schema_stage', 'phase_2_domain_foundation')"
+    ));
+}
+
+#[test]
+fn history_is_append_only_where_the_domain_requires_it() {
+    for trigger in [
+        "question_versions_append_only",
+        "assessment_criteria_append_only",
+        "response_interpretations_append_only",
+        "evidence_records_append_only",
+        "hypothesis_evidence_append_only",
+        "diagnostic_finding_evidence_append_only",
+        "mastery_evaluations_append_only",
+        "mastery_dimension_evaluations_append_only",
+        "mastery_evidence_append_only",
+        "entity_status_transitions_append_only",
+        "audit_events_append_only",
+        "responses_reject_delete",
+    ] {
+        assert!(
+            DOMAIN.contains(trigger),
+            "missing append-only protection: {trigger}"
+        );
+    }
+
+    assert!(DOMAIN.contains("CREATE OR REPLACE FUNCTION quira_reject_mutation()"));
+    assert!(DOMAIN.contains("CREATE OR REPLACE FUNCTION quira_guard_response_mutation()"));
+    assert!(DOMAIN.contains("submitted or voided responses are immutable"));
+
+    for table in [
+        "question_versions",
+        "responses",
+        "response_interpretations",
+        "evidence_records",
+        "misconception_hypotheses",
+        "diagnostic_findings",
+        "mastery_evaluations",
+    ] {
+        assert!(
+            DOMAIN.contains(&format!("{table}_supersedes_unique")),
+            "{table} must support superseding instead of mutation"
+        );
+    }
+}
+
+#[test]
+fn phase_two_does_not_add_destructive_migration_statements() {
+    let normalized = DOMAIN.to_ascii_uppercase();
+    for forbidden in ["DROP TABLE", "DROP COLUMN", "TRUNCATE", "DELETE FROM"] {
+        assert!(
+            !normalized.contains(forbidden),
+            "phase two migrations must preserve history; found {forbidden}"
+        );
+    }
+    assert!(!normalized.contains("ON DELETE CASCADE"));
+}
+
+#[test]
+fn educational_invariants_are_enforced_by_the_database() {
+    let required_fragments = [
+        // A single observation cannot be a competence or gap conclusion.
+        "CHECK (classification = 'insufficient_evidence' OR basis <> 'single_observation')",
+        "CHECK (classification = 'insufficient_evidence' OR validation_status IN (",
+        // Direction must agree with the classification.
+        "CHECK (classification <> 'demonstrated_competence' OR direction = 'supports')",
+        "CHECK (classification <> 'identified_gap' OR direction = 'contradicts')",
+        // AI conclusions need human validation and provider identity.
+        "CHECK (NOT (origin = 'ai' AND classification <> 'insufficient_evidence')",
+        "CHECK (NOT (origin = 'ai') OR (",
+        // Retention and transfer carry their own conditions.
+        "CHECK (dimension <> 'retention' OR delay_since_instruction_seconds IS NOT NULL)",
+        "CHECK (dimension <> 'transfer' OR length(btrim(transfer_context)) > 0)",
+        "CHECK (dimension <> 'retention' OR minimum_delay_seconds IS NOT NULL)",
+        "CHECK (dimension <> 'transfer' OR requires_transfer_context)",
+        // CDG mappings remain verified / inferred / unverified and unambiguous.
+        "CHECK (num_nonnulls(",
+        "CHECK (mapping_status <> 'verified' OR confidence IS NOT NULL)",
+        // Topics cannot form a cross-subject or self-parenting hierarchy.
+        "CHECK (parent_topic_id IS NULL OR parent_topic_id <> id)",
+        "FOREIGN KEY (parent_topic_id, subject_id)",
+        // Question versions are immutable and carry their objective.
+        "FOREIGN KEY (question_id, objective_id)",
+        // Responses cannot be submitted empty.
+        "CHECK (status = 'voided'",
+        // Mastery has no universal percentage and no score column.
+        "CHECK (status IN (",
+    ];
+
+    for fragment in required_fragments {
+        assert!(
+            DOMAIN.contains(fragment),
+            "missing educational constraint: {fragment}"
+        );
+    }
+
+    assert!(
+        !DOMAIN.to_ascii_lowercase().contains("mastery_percentage"),
+        "mastery must remain objective- and dimension-specific"
+    );
+}
+
+#[test]
+fn open_api_document_is_valid_json_with_the_phase_two_surface() {
+    let document: Value = serde_json::from_str(OPENAPI).expect("OpenAPI document must be JSON");
+
+    assert_eq!(document["openapi"], "3.1.0");
+    assert_eq!(document["info"]["version"], "0.2.0");
+
+    let paths = document["paths"]
+        .as_object()
+        .expect("paths must be an object");
+    for path in [
+        "/api/v1/curriculum/subjects",
+        "/api/v1/curriculum/subjects/{subject_id}",
+        "/api/v1/curriculum/topics/{topic_id}",
+        "/api/v1/curriculum/objectives/{objective_id}",
+        "/api/v1/curriculum/competencies",
+    ] {
+        assert!(paths.contains_key(path), "missing OpenAPI path: {path}");
+    }
+
+    let operation_ids: Vec<&str> = paths
+        .values()
+        .filter_map(|item| item["get"]["operationId"].as_str())
+        .collect();
+    let unique: HashSet<&str> = operation_ids.iter().copied().collect();
+    assert_eq!(
+        unique.len(),
+        operation_ids.len(),
+        "operationId values must be unique"
+    );
+
+    let schemas = document["components"]["schemas"]
+        .as_object()
+        .expect("schemas must be an object");
+    for schema in [
+        "Subject",
+        "Topic",
+        "LearningObjective",
+        "Competency",
+        "ObjectivePrerequisite",
+        "MasteryCriterion",
+        "ExternalMapping",
+        "SubjectList",
+        "SubjectDetail",
+        "TopicDetail",
+        "ObjectiveDetail",
+        "CompetencyList",
+        "ProblemDetails",
+    ] {
+        assert!(schemas.contains_key(schema), "missing schema: {schema}");
+    }
+
+    let problem = &schemas["ProblemDetails"];
+    let required: Vec<&str> = problem["required"]
+        .as_array()
+        .expect("ProblemDetails.required")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    for field in ["type", "title", "status", "detail", "code"] {
+        assert!(required.contains(&field), "Problem Details needs {field}");
+    }
+
+    let objective_detail = &schemas["ObjectiveDetail"];
+    let required: Vec<&str> = objective_detail["required"]
+        .as_array()
+        .expect("ObjectiveDetail.required")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    for field in [
+        "objective",
+        "prerequisites",
+        "mastery_criteria",
+        "external_mappings",
+    ] {
+        assert!(required.contains(&field), "ObjectiveDetail needs {field}");
+    }
+}
+
+#[test]
+fn open_api_property_names_are_snake_case() {
+    let document: Value = serde_json::from_str(OPENAPI).expect("OpenAPI document must be JSON");
+    let schemas = document["components"]["schemas"]
+        .as_object()
+        .expect("schemas must be an object");
+
+    for (name, schema) in schemas {
+        let Some(properties) = schema["properties"].as_object() else {
+            continue;
+        };
+        for property in properties.keys() {
+            assert!(
+                property
+                    .chars()
+                    .all(|character| character.is_ascii_lowercase()
+                        || character.is_ascii_digit()
+                        || character == '_'),
+                "{name}.{property} must be snake_case"
+            );
+        }
+    }
+}
