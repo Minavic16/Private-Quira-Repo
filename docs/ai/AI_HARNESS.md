@@ -1,8 +1,9 @@
 # AI Harness — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). All harness components compiled and
-tested via MockAdapter. PostgreSQL migration unexecuted; O-002 authentication
-decision required before production experiment execution.
+**Status:** Existing design and implementation spike, intentionally deferred
+(2026-11-19). The harness is **not integrated** into the Rust build, has not
+been compiled or tested, and has no experiment store, datasets or runs. See
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Purpose
 
@@ -125,9 +126,16 @@ Reference to an agent configuration:
 | `model_assignment` | String — the model(s) the agent uses, or "none" for pure logic. |
 | `agent_version` | Option<String> — optional agent version. |
 
-## 3. 11 Evaluation Dimensions
+## 3. Evaluation Dimensions — design intent
 
-Every `ExperimentRun` evaluation may include assessments across these 11 dimensions:
+Eleven evaluation dimensions are described as design intent. The implemented
+`ExperimentEvaluation` type currently has **six** optional text fields:
+educational correctness, contract adherence, reasoning quality, consistency,
+operational performance and failure classification. The comparison and
+regression dimensions below are not represented in code.
+
+Every `ExperimentRun` evaluation was intended to include assessments across these
+11 dimensions:
 
 1. **Educational correctness** — Is the AI output factually/educationally correct for the given context?
 2. **Contract adherence** — Does the output pass the JSON schema / contract check?
@@ -176,19 +184,29 @@ without evidence/permission. Held-out set not used for prompt iteration.
 
 ## 6. Verification Status
 
-| Check | Result |
+**No harness verification was performed in Stage 0.** The modules are not
+declared in `services/api/src/ai/mod.rs`, and no Rust toolchain was available.
+
+| Check | Current status |
 |---|---|
-| `cargo check --lib` | Passes |
-| `cargo test --lib` (AI harness) | All pass |
-| `cargo fmt -- --check` | Passes |
+| `cargo check` / `cargo test` (harness) | **Not run**; modules undeclared |
+| Harness tests | **Not compiled**; no result |
+| Experiment store | **Not implemented**; trait only |
+| Datasets and reports | **Absent**; `evals/README.md` is a placeholder |
 | PostgreSQL migration executed | 0 (never run against live server) |
 | Flutter/Dart tests | 0 (SDK absent) |
-| Live model calls | 0 (all MockAdapter) |
+| Live model calls | 0 (no provider adapter) |
 
-## 7. To Support Phase 4
+Historical claims that harness components were compiled and tested are withdrawn.
 
-- Execute PostgreSQL migration against disposable database.
-- Decide O-002 (authentication) before production experiment execution.
-- Create concrete provider adapters as needed.
-- Curate versioned synthetic datasets for the three initial workloads.
-- Create `docs/ai/HARNESS.md` (this file) and `docs/ai/DATASET_DESIGN.md`.
+## 7. To Support Stage 5
+
+- Reconcile and declare the orphaned modules; fix compile and interface errors.
+- Implement `ExperimentStore` and the persistence path.
+- Execute PostgreSQL migration against a disposable database.
+- Decide D3/O-002 before learner data exists.
+- Decide O-006 before any provider call with real learner data.
+- Curate versioned datasets and run mock-only experiments before provider
+  adapters.
+- Create `docs/ai/DATASET_DESIGN.md` when datasets are curated; this document
+  (`docs/ai/AI_HARNESS.md`) remains the harness design reference.

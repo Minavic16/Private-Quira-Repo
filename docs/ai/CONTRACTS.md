@@ -1,8 +1,11 @@
 # AI Contracts — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). Versioned contract infrastructure
-fully implemented and tested. All three initial workloads use explicit, versioned
-contracts. Verification gaps: O-002 open; contracts tested via MockAdapter only.
+**Status:** Existing design and implementation spike, intentionally deferred
+(2026-11-19). The contract constants and generic envelope exist in
+`services/api/src/domain/contracts.rs`, but there are **no three explicit
+workload schemas** and no integrated orchestration. This document describes
+intended contracts, not verified execution. See [`README.md`](../../README.md)
+and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Purpose
 
@@ -13,7 +16,10 @@ educationally incorrect — this distinction is fundamental to Quira's architect
 
 ## 2. Contract Version Constants
 
-Six contract versions are defined in `services/api/src/domain/contracts.rs`:
+Six contract version constants are defined in
+`services/api/src/domain/contracts.rs`. A version constant is not a complete
+workload schema; the three initial workload schemas described later in this
+document are design intent and are not implemented as separate types.
 
 | Constant | Meaning | Associated Workload |
 |---|---|---|
@@ -192,20 +198,26 @@ flag this via the outcome/confidence fields, not the contract.
 
 ## 6. Verification Status
 
-| Check | Result |
+**No contract/orchestration verification was performed in Stage 0.** The
+contract constants and envelope types live in a declared domain module, but no
+AI workload contract execution exists.
+
+| Check | Current status |
 |---|---|
-| `cargo check --lib` | Passes |
-| `cargo test --lib` (contracts) | All pass (contract envelope tests) |
-| `cargo fmt -- --check` | Passes |
-| `cargo clippy --lib -- -D warnings` | Passes |
-| Live model calls | 0 (all MockAdapter) |
-| Provider‑agnostic contracts | Verified (6 version constants; no model IDs in contract definitions) |
+| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
+| Contract envelope tests | Historical claim only; not re-executed |
+| Three workload schemas | **Not implemented**; version constants and a generic envelope exist |
+| Live model calls | 0 (no provider adapter) |
+| Provider-agnostic constants | Present (6 version constants; no model IDs) |
 
-## 7. To Support Phase 4
+## 7. To Support Stage 5
 
-- Document each workload's contract input/output schemas (done in this file).
+- Define explicit input/output schemas for each workload, rather than relying on
+  the generic envelope.
 - Ensure domain constructors enforce educational invariants alongside contract
   adherence.
-- Add integration tests with concrete adapter outputs (beyond MockAdapter).
-- Create `docs/ai/DATASET_DESIGN.md` with synthetic case contract mappings.
+- Add integration tests with concrete adapter outputs after the modules are
+  declared.
+- Add datasets and evaluation reports; do not claim contract execution from
+  static type existence.
 - Resolve O-006 (AI data handling) before production contract enforcement.

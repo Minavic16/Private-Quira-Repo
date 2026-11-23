@@ -1,7 +1,7 @@
 # ADR 0015 — JWT-Based Authentication and Authorization
 
-- **Status:** Resolved (2026-11-01)
-- **Deciders:** Quira engineering
+- **Status:** Proposed (2026-11-01) — **not approved; does not resolve O-002**
+- **Deciders:** Quira engineering (proposal only; no approval recorded)
 
 ## Context
 
@@ -11,10 +11,11 @@ distinguish between authentication (who the user is) and authorization (what
 they may access). No learner endpoints were exposed in Phase 2, and the AI
 harness uses synthetic data only until authentication is resolved.
 
-## Decision
+## Proposed decision
 
-Adopt JWT (JSON Web Token) bearer token authentication with RBAC (role-based
-access control), using the following architecture:
+If approved, this ADR would adopt JWT (JSON Web Token) bearer token
+authentication with RBAC (role-based access control), using the following
+architecture. This section is a proposal, not an approved decision:
 
 ### 1. Authentication Flow
 
@@ -129,13 +130,27 @@ New tables/migrations needed:
 
 ### 11. ADR Status
 
-This decision resolves O-002 (Authentication and authorization). The JWT-BEARER-2026-11-01
-architecture provides a clear path from unauthenticated to fully authenticated
-operations with RBAC and resource-level ownership enforcement.
+**This ADR is a proposal. It has not been approved and does not resolve O-002.**
+Authentication architecture and provider selection remain open (D3). The code
+paths and migrations described above do not exist in the repository, and no
+learner endpoint may be exposed on the basis of this document.
 
-**Related ADRs:** ADR 0008 (AI contracts and provider-independent harness), ADR 0014
-(UUIDv7 and idempotency), O-001 (Server ID strategy), O-006 (AI data handling — to be
-addressed separately), O-009 (Flutter platform scaffolding).
+Before this proposal could be accepted, it must resolve at least:
+
+- whether HS256 with a shared secret is acceptable, or an asymmetric/managed
+  identity option is required;
+- whether refresh tokens are stored in an HttpOnly cookie or secure client
+  storage, and how that choice works for the Android-first client;
+- the role set, including whether an `ai_agent` service role belongs in the same
+  authorization model as human users;
+- the identity model and primary identifier for the Nigerian market;
+- the relationship between the proposed registration/login endpoints and the
+  currently published OpenAPI surface.
+
+**Related ADRs:** ADR 0008 (AI contracts and provider-independent harness), ADR
+0014 (UUIDv7 and idempotency), O-002 (authentication — **still open**), O-006
+(AI data handling — to be addressed separately), O-009 (Flutter platform
+scaffolding).
 
 **References:** `services/api/src/auth/` (to be created), `services/api/src/config.rs`,
 `services/api/src/error.rs`, `services/api/src/state.rs`, `argon2` crate, `jsonwebtoken`

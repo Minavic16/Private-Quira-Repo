@@ -1,9 +1,11 @@
 # Quira Domain Model
 
-**Status:** Phase 2 foundation. Implemented in `services/api/src/domain` and the
-Phase 2 PostgreSQL migration. The model is deliberately smaller than the eventual
-product; deferred concepts are named rather than approximated.
-**Last reviewed:** 2026-10-30.
+**Status:** historical Phase 2 foundation. The model exists in
+`services/api/src/domain` and the Phase 2 PostgreSQL migration. It is deliberately
+smaller than the eventual product; deferred concepts are named rather than
+approximated. Current implementation status, including integration and
+verification, is authoritative in [`README.md`](../../README.md).
+**Last reviewed:** 2026-11-19.
 
 This document explains the educational entities, why they exist and how the
 modules depend on one another. Detailed relationships are in
@@ -58,8 +60,9 @@ dependencies, not services.
 | Contracts | `contracts.rs` | Versioned operational inputs, envelopes and version constants | HTTP or provider SDKs |
 | Shared primitives | `ids.rs`, `time.rs`, `provenance.rs`, `dimension.rs`, `error.rs` | Opaque IDs, UTC timestamps, provenance/validation, mastery-dimension vocabulary, domain errors | Educational policy |
 
-Not yet implemented as modules: AI orchestration, model adapters, adaptive item
-selection, offline sync, analytics and identity. Their boundaries are reserved in
+Not operationally implemented: AI orchestration and model adapters (undeclared
+design spike only), adaptive item selection, offline sync, analytics and
+identity. Their boundaries are reserved in
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md) and must not be pre-empted by this
 model.
 
@@ -221,20 +224,23 @@ Detailed transitions and preconditions are in
 12. Historical evidence, interpretations, mastery decisions and audit events are
     not overwritten.
 
-These invariants are tested in
-`services/api/tests/educational_edge_cases.rs` and, where representable,
-enforced by PostgreSQL `CHECK` constraints.
+The Phase 2 record reports these invariants tested in
+`services/api/tests/educational_edge_cases.rs` and, where representable, enforced
+by PostgreSQL `CHECK` constraints. Stage 0 did not re-execute those tests or the
+migration.
 
 ---
 
 ## 8. CDG boundary
 
-The real GLM Academy CDG export was inspected before the schema was frozen. The
-Mathematics sample contained 450 entities (103 knowledge components, 99 task
-models, 162 methods, 82 items, 3 subjects and 1 misconception), 725 reified
-claims, 359 evidence records and 86 sources. It did **not** contain
-`CurriculumFramework` or `CurriculumItem` rows. Quira therefore does not invent a
-topic hierarchy from that file.
+The historical Phase 2 record states that the GLM Academy CDG export at
+`examples/math_cdg_v2.json` was inspected before the schema was frozen. That file
+is **absent from the repository and Git history**, so the inspection is not
+reproducible from this checkout. The record reported 450 entities (103 knowledge
+components, 99 task models, 162 methods, 82 items, 3 subjects and 1
+misconception), 725 reified claims, 359 evidence records and 86 sources. It
+reported no `CurriculumFramework` or `CurriculumItem` rows. Quira therefore does
+not invent a topic hierarchy from that file.
 
 Quira keeps its own subject/topic/objective/competency model and records external
 references with:
@@ -256,7 +262,7 @@ These are deliberately absent rather than represented by weak placeholders:
 - **Learning goal / study plan** as a persisted aggregate. Sessions have a
   primary objective, but a full goal planner needs a workflow and policy.
 - **Lesson / learning resource** entities and media. Object storage and content
-  delivery belong to a later phase.
+  delivery belong to a later stage.
 - **Question banks, item calibration and adaptive selection.** Phase 2 stores
   questions and versions but does not choose them.
 - **AI orchestration, prompts, traces, routing and cost accounting.** Contracts
@@ -269,7 +275,7 @@ These are deliberately absent rather than represented by weak placeholders:
 - **Deletion and retention automation.** Policy is documented; enforcement is
   not implemented.
 
-Adding any of these requires a new phase, contracts and tests. They must not be
+Adding any of these requires a new stage, contracts and tests. They must not be
 smuggled in as untyped JSON fields.
 
 ---
@@ -278,9 +284,9 @@ smuggled in as untyped JSON fields.
 
 | Area | Status |
 | --- | --- |
-| Domain types and invariants | Implemented; 83 library tests pass |
+| Domain types and invariants | Implemented; the Phase 2 record reported 83 library tests. Not re-executed in Stage 0. |
 | PostgreSQL schema | Authored; never executed against PostgreSQL in this environment |
-| Read-only curriculum API | Implemented and unit-tested with a fake repository |
+| Read-only curriculum API | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
 | Live PostgreSQL repository | Implemented; gated test skips without `TEST_DATABASE_URL` |
 | Learner/evidence/diagnosis/mastery HTTP APIs | Not implemented; blocked by the authentication decision |
 | SQLite schema v2 | Implemented in Dart; not analysed or executed because Flutter is absent |

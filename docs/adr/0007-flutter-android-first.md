@@ -41,7 +41,7 @@ client.
 **Constraints**
 
 - Measure cold start, memory, frame time and storage on a low-end Android device
-  before Phase 5 exit.
+  before Stage 4 exit.
 - Accessibility and text scaling are acceptance criteria, not polish.
 - Native Kotlin may be evaluated only if Flutter cannot meet measured device
   requirements; language preference is not a reason.

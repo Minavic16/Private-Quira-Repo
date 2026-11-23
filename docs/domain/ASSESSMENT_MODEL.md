@@ -1,9 +1,11 @@
 # Quira Assessment Model
 
-**Status:** Phase 2 implementation of question, version, session, response and
-interpretation structures. No item selection, adaptive assessment or deterministic
-grading engine is implemented.
-**Last reviewed:** 2026-10-30.
+**Status:** historical Phase 2 design and code baseline for question, version,
+session, response and interpretation structures. No item selection, adaptive
+assessment or deterministic grading engine is implemented. Current implementation
+status, including integration and verification, is authoritative in
+[`README.md`](../../README.md).
+**Last reviewed:** 2026-11-19.
 
 Assessment exists to produce evidence for a learning objective, not to rank
 learners or generate a score. Every question must be traceable to an objective,
@@ -84,9 +86,10 @@ A response stores `question_version_id`. It does not store a mutable pointer to
 4. Version 2 supersedes version 1 for future assessment; it does not reinterpret
    past evidence.
 
-This is tested in
+The Phase 2 record reports coverage in
 `services/api/tests/educational_edge_cases.rs`:
-`revising_a_question_does_not_change_historical_assessment_records`.
+`revising_a_question_does_not_change_historical_assessment_records`. Stage 0 did
+not re-execute it.
 
 ---
 
@@ -286,7 +289,7 @@ while remaining insufficient for procedural fluency, retention or transfer.
 
 The schema and domain types are the foundation for those workflows, not a
 substitute for them. Adding adaptive selection or AI interpretation requires
-Phase 3–6 contracts and evaluation.
+later-stage contracts and evaluation; AI is deferred to Stage 5.
 
 ---
 
@@ -312,16 +315,16 @@ Phase 3–6 contracts and evaluation.
 
 | Capability | Status |
 | --- | --- |
-| Question/version/criteria/answer types | Implemented and unit-tested |
-| Question lifecycle including revision | Implemented and tested |
-| Session and assessment-session types | Implemented and tested |
-| Response lifecycle and idempotency key | Implemented and tested |
-| Response interpretation type | Implemented and tested |
+| Question/version/criteria/answer types | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
+| Question lifecycle including revision | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
+| Session and assessment-session types | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
+| Response lifecycle and idempotency key | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
+| Response interpretation type | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
 | PostgreSQL tables and constraints | Authored; not executed here |
 | Learner/assessment HTTP endpoints | Not implemented; authentication blocked |
 | Deterministic grading | Not implemented |
 | AI interpretation | Not implemented |
-| Adaptive selection | Deferred to Phase 6 |
+| Adaptive selection | Deferred beyond the MVP |
 | Flutter assessment UI | Not implemented |
 
 The OpenAPI document currently exposes only curriculum reference data. Learner,

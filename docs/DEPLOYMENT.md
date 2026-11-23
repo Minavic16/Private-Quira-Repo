@@ -1,8 +1,11 @@
 # Quira — Deployment Guide
 
-**Status:** Phase 2 reference for deploying the current foundation. No production
-deployment has been performed. The platform is not selected (O-007). The Phase 2
-domain migration has been authored but not executed against PostgreSQL.
+**Status:** historical Phase 2 reference for deploying the current foundation. No
+production deployment has been performed. The platform is not selected (O-007).
+The Phase 2 domain migration has been authored but not executed against
+PostgreSQL. Current implementation status is authoritative in
+[`README.md`](../README.md); stage sequencing is in
+[`ROADMAP.md`](../ROADMAP.md).
 
 This guide describes the minimum honest deployment path for the current API. It
 does not claim that backups, monitoring, autoscaling or disaster recovery exist.
@@ -138,7 +141,7 @@ Minimum production wiring still required:
 - Metrics for request rate, errors, duration, pool saturation, AI cost/latency
   (when AI exists).
 - Audit storage for consequential educational decisions (append-only schema
-  exists in Phase 2; the workflow is Phase 4+).
+  exists from Phase 2; the workflow is Stage 3+).
 
 Do not enable verbose SQL or body logging in production.
 

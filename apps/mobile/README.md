@@ -8,14 +8,19 @@ The approved UI prototype in [`apps/ui-prototype`](../ui-prototype) is the
 visual reference. The production app matches its warm paper canvas, brown
 `#514338` brand, restrained type and subject accents.
 
-## Current state — Phase 3 UI foundation
+## Current state — local UI foundation
+
+**Not backend-integrated and not verified in Stage 0.** The Flutter/Dart SDK was
+absent, so no analyzer or test result is currently reproducible. Current project
+status is authoritative in [`README.md`](../../README.md).
 
 - **Design system.** Tokens live in `lib/core/design/quira_tokens.dart`
   (colour, spacing, radius, elevation, motion, type) and are applied by the
   Material theme in `lib/core/theme/quira_theme.dart`. Subject treatments
   (icon, accent, soft surface per subject code) live in
-  `lib/core/design/subject_visuals.dart`. Plus Jakarta Sans is bundled as a
-  variable font (`assets/fonts/PlusJakartaSans-Variable.ttf`).
+  `lib/core/design/subject_visuals.dart`. Onest carries UI copy, YoungSerif is
+  the display face and QuiraSymbols supplies icons. A Plus Jakarta Sans asset is
+  present but is not declared in `pubspec.yaml` and is not used by the theme.
 - **Reusable controls** in `lib/shared/widgets/`: brand wordmark/avatar,
   buttons (primary/secondary/ghost/night, loading and disabled states, 48 dp
   targets), text field, badges, subject emblem/tile, exam card, progress
@@ -40,10 +45,12 @@ visual reference. The production app matches its warm paper canvas, brown
 - **Boot flow.** Local dependencies open before the first screen; a branded
   splash covers loading and a storage failure is stated honestly with a retry
   rather than skipping setup.
-- Tests cover the rules, controller/repository lifecycle, database migration
-  from schema 2, the onboarding widgets, the shell navigation and the shared
-  design-system widgets. `flutter analyze` is clean.
-- **No learning engine, content, authentication, sync engine or AI calls.**
+- Tests are authored for the rules, controller/repository lifecycle, database
+  migration, onboarding widgets, shell navigation and shared design-system
+  widgets. The historical report claimed `flutter analyze` was clean; Stage 0
+  did not execute it.
+- **No learning engine, content, authentication, HTTP client, sync engine or AI
+  calls.**
 
 The final logo is not ready. The interface uses a temporary text wordmark.
 
@@ -62,18 +69,26 @@ so run it with `flutter` on your PATH.
 
 ## Prerequisites
 
-- Flutter 3.27 or newer (Dart 3.6+). The current code is verified with
-  Flutter 3.47.9 / Dart 3.13.7.
+- `pubspec.yaml` declares Flutter 3.27 or newer (Dart 3.6+), but
+  `pubspec.lock` currently requires Flutter 3.44+ / Dart 3.13+. These
+  constraints must be aligned in Stage 1.
+- The historical claim that the code was verified with Flutter 3.47.9 / Dart
+  3.13.7 was not reproduced in Stage 0; no Flutter SDK is installed.
 - JDK 17 or newer for Gradle.
 - Android SDK platform 36 and build-tools 36 for the included runner.
 - An emulator or device for a full run.
 
 ## Android runner
 
-The runner is included under `android/` and is generated from the Flutter
-3.47 template (AGP 9.1, Gradle 9.3.1, Kotlin 2.4.0, `compileSdk` 36). There is
-no need to regenerate scaffolding to build the app.
+The runner is included under `android/` and was generated from a Flutter 3.47
+template (AGP 9.1, Gradle 9.3.1, Kotlin 2.4.0, `compileSdk` 36). There is no
+need to regenerate scaffolding to build the app, but it has not been built in
+Stage 0.
 
+- The application ID is the provisional `com.quira.quira_mobile`; the final
+  identity is open (D9/O-009).
+- Release builds currently use debug signing (`android/app/build.gradle.kts`).
+  This is not a releasable configuration.
 - The app has no native plugins, so the NDK is not required. The Flutter
   Gradle plugin force-provisions NDK 28.2 when it is missing; do not re-add
   `ndkVersion` unless native code or a native plugin is introduced.

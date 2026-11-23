@@ -1,467 +1,329 @@
 # Quira — Roadmap
 
-**Status:** Phase 3 AI harness and infrastructure implemented (but not fully verified);
-Phase 4 application foundations in progress; Phase 5 UI/learning experience planned.
-Last reviewed 2026-11-01.
+**Status:** Stage 0 documentation truth reset performed on 2026-11-19. No later
+stage has started. This roadmap is the approved MVP-first sequence; current
+implementation status is in [`README.md`](README.md), decisions in
+[`DECISIONS.md`](DECISIONS.md), and design in
+[`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-This roadmap is a sequence of evidence-producing phases, not a feature checklist.
-Each phase must leave working, verified progress and a phase record. Dates are
-deliberately absent until team capacity and external dependencies are known.
-
----
-
-## Dependency graph
-
-```
-Phase 0  Repository inspection + architecture + documentation
-   │
-   ▼
-Phase 1  Production foundation
-   │
-   ▼
-Phase 2  Domain contracts + core data model
-   │
-   ├── Phase 3  AI harness, adapters, orchestration foundation
-   │        (implemented; verification gaps documented)
-   │
-   ├── Phase 4  Application foundations
-   │        (auth, authz, user mgmt, API security, Flutter integration,
-   │         sync foundations, database migrations)
-   │
-   ├── Phase 5  Production Flutter learning experience + offline foundations
-   │
-   ├── Phase 6  Adaptive learning, assessment, retention/transfer, CDG
-   │
-   ├── Phase 7  Interactive AI teaching environment
-   │
-   └── Phase 8  Production readiness + continuous improvement
-```
-
-Phase 3 and Phase 4 can overlap only after Phase 2 contracts are stable. The
-first vertical slice (Phase 4) must not bypass the harness entirely: at least the
-three initial AI workloads need baseline infrastructure before their outputs 
-drive learner-visible decisions.
+This is a sequence of evidence-producing stages, not a feature checklist. A
+stage is complete only when its exit condition is met with recorded evidence. A
+file existing, a design being written, or a plan being approved is not evidence
+that a stage is complete. Dates are deliberately absent until capacity and
+external dependencies are known.
 
 ---
 
-## Phase 0 — Repository inspection + architecture + documentation
+## 1. Position and sequencing rules
 
-**Goal:** understand what exists before changing it.
+Quira completed the historical Phase 0–2 work: repository and architecture
+records, the production foundation, and the domain contracts and core data
+model. The last of those is recorded in
+[`docs/phases/PHASE_2.md`](docs/phases/PHASE_2.md). Those phase records are
+historical evidence and are retained. The former Phase 3–8 plan is superseded
+for planning purposes by the Stage 0–6 sequence below.
 
-**Delivered**
+Rules:
 
-- Full inspection of the React prototype: routes, screens, domain logic,
-  persistence, content fixtures, tests, styles, build configuration.
-- Toolchain audit: Rust available; Flutter, Dart, PostgreSQL, Docker and SQLite
-  CLI unavailable in current environment.
-- Prototype preserved intact under `apps/web-prototype` and re-verified after the
-  move.
-- Approved monorepo structure and module boundaries.
-- Product context, architecture, decisions, development guide and ADRs.
-- Superseded proposal archived with a notice.
+1. **Truth before velocity.** A document that overstates completion misdirects
+   every later decision.
+2. **Reproducibility before new features.** A local success claim without a
+   pinned toolchain and a real database is not verification.
+3. **Decisions before implementation.** Authentication, curriculum licensing and
+   deployment are decisions, not coding tasks to be guessed.
+4. **Content before AI.** A learner cannot learn from an empty curriculum; AI
+   cannot compensate for missing content.
+5. **One vertical slice before breadth.** One verified learner journey is worth
+   more than several partial subsystems.
+6. **AI after the production MVP.** The existing AI harness is a deferred design
+   spike, preserved but not integrated.
+7. **Every stage has an exit gate with evidence.** No stage is complete because
+   files or interfaces exist.
 
-**Exit criteria:** met. Record: `docs/phases/PHASE_0.md`.
-
----
-
-## Phase 1 — Production foundation
-
-**Goal:** a clean, working foundation that can support the first learning
-workflow without architectural rework.
-
-**Delivered**
-
-- Polyglot monorepo with `apps/mobile`, `apps/web-prototype`, `services/api`,
-  `contracts`, `infra`, `evals` and `docs`.
-- Rust API monolith: Axum/Tokio, configuration, TLS PostgreSQL pool,
-  checksummed explicit migrations, RFC 9457 errors, request IDs, tracing,
-  health/meta endpoints, graceful shutdown.
-- Flutter skeleton: configuration, design tokens, startup screen, SQLite metadata
-  foundation, tests.
-- API conventions and an OpenAPI description for the endpoints that exist.
-- Local PostgreSQL compose file, Makefile, root ignore rules and CI workflow.
-- Documentation and phase record.
-
-**Verification:** Rust format, check, clippy (warnings denied), 14 tests, binary
-smoke test without PostgreSQL; prototype typecheck, 40 tests, production build
-and 52 UI steps. Flutter analysis/tests and migration execution are **unverified**
-because the required tools are absent. See
-`docs/phases/PHASE_1.md`.
-
-**Exit criteria:** met for the foundation, with explicit environment limits. No
-learning-engine functionality was implemented.
+The current implementation is **not an MVP**. The production MVP is a working
+learner-facing product, not a backend foundation or a collection of interfaces.
+Its exact acceptance criteria are a Stage 2 decision.
 
 ---
 
-## Phase 2 — Domain contracts and core data model
+## 2. Stage overview
 
-**Goal:** define the educational language and persistence shape before building
-workflows or AI features.
+| Stage | Name | Status | Exit condition |
+| --- | --- | --- | --- |
+| 0 | Truth reset | Documentation reconciled; review pending | Status documents agree; implemented, integrated, verified, designed, deferred and blocked work are distinguished; open decisions are explicit; reviewed documents contain no unsupported completion claim |
+| 1 | Reproducible engineering baseline | **Not started** | Pinned toolchains; Rust, Flutter, Node and PostgreSQL checks executed with captured logs; migrations applied to a disposable database; Flutter checks pass; CI runs PostgreSQL-backed verification, the static UI checks and dependency/security scanning |
+| 2 | Product and architecture decisions | **Not started** | MVP acceptance criteria, authentication/ownership, curriculum source and licensing, AI data handling, CI requirements, Android identity/signing and deployment strategy recorded as decisions |
+| 3 | Production MVP vertical slice | **Not started** — blocked by D3, D5 and D6 | One learner can onboard, use real curriculum, start a session, submit an answer, have evidence recorded, and view progress backed by the real database |
+| 4 | Flutter product completion | **Not started** | Installable release candidate on a physical Android device, with offline operation, retry/conflict handling, accessibility and release signing verified |
+| 5 | AI harness revival | **Deferred** by D4 | Reproducible mock-only experiments run against versioned contracts and datasets; no live learner data used before approval |
+| 6 | Production readiness | **Not started** — blocked by D10 and Stage 3–4 | Production readiness review passed; staging deployment, rollback and restore demonstrated |
 
-**Status:** implemented, with the deviations and unverified items listed below.
-
-**Delivered**
-
-1. Educational domain types in `services/api/src/domain/`:
-   - curriculum: source, subject, topic, objective, competency, prerequisites and
-     external CDG references;
-   - assessment: question, immutable version, criteria, acceptable answers,
-     assessment purpose and conditions, sessions and responses;
-   - interpretation, evidence, diagnosis, intervention, mastery and audit;
-   - versioned operational inputs and provenance envelopes.
-2. PostgreSQL domain migration with 29 tables, two views, constraints, indexes,
-   append-only triggers and explicit supersession chains.
-3. Read-only curriculum API at `/api/v1/curriculum/*`, with OpenAPI 0.2.0,
-   RFC 9457 errors, request IDs and fail-closed repository handling.
-4. Explicit-SQL curriculum repository port and PostgreSQL adapter.
-
-**Deferred items (Phase 3+):**
-- Learning engine, adaptive questioning, AI orchestration, grading workflows,
-  lessons, question bank, full offline sync engine.
-- Numerical mastery percentages, universal global score.
-- CDG structure assumptions without asset inspection.
-
-**Exit criteria:** met. Record: `docs/phases/PHASE_2.md`.
+Only Stage 0 documentation work has been performed. The other statuses must not
+be read as progress claims.
 
 ---
 
-## Phase 3 — AI harness, model adapters and orchestration foundation
+## 3. Stage 0 — Truth reset
 
-**Goal:** provider-independent AI infrastructure with versioned contracts,
-model adapters, orchestration, and evaluation methodology — without live model
-calls or educational evaluation.
+**Goal:** establish one accurate, internally consistent account of what exists,
+what is integrated, what has been verified, what is designed only, what is
+deferred, and what is blocked by a decision.
 
-**Status:** **Implemented but not fully verified.** All Rust code compiles; all
-93 library tests pass; all AI module tests pass. Verification gaps are
-environmental or require architectural decisions (O-002, O-006, O-007). The
-infrastructure is complete, tested and ready for Phase 4 approval.
+**Work performed**
 
-**Delivered**
+- Reconciled the status claims in `README.md`, `PROJECT_CONTEXT.md`,
+  `ROADMAP.md`, `ARCHITECTURE.md`, `DECISIONS.md`, the ADR index, the historical
+  Phase 2 record, the API and client READMEs, and the AI design documents.
+- Made `README.md` the single authoritative statement of current status.
+- Distinguished repository implementation from integration and from executed
+  verification. The Stage 0 audit executed no build, test, migration, service or
+  deployment.
+- Recorded the database integrity gates, the absent curriculum path and the
+  local-only Flutter foundation as current limitations rather than completed
+  work.
+- Reclassified the AI harness as an existing design/implementation spike that is
+  not integrated and is deferred.
+- Kept authentication, curriculum licensing, Android identity/signing and
+  deployment platform as open decisions.
 
-1. **AI harness** (`services/api/src/ai/experiment.rs`):
-   - `ExperimentDefinition` with purpose, hypothesis, models, agents, prompt/contract
-     versions, dataset, parameters, repetitions, success conditions.
-   - `ExperimentRun` with input/output/evaluation/token_usage/cost/latency/retry/
-     escalation/executed_at.
-   - `ExperimentStore` trait (persist definition/run without overwrite).
-   - `SyntheticCase` with scenario/input/expected_interpretation/diagnosis/followup/
-     evidence/difficulty/tags.
-   - 11 evaluation dimensions: educational correctness, contract adherence, reasoning
-     quality, consistency, operational performance, model comparison, prompt/contract
-     comparison, agent comparison, context configuration comparison, multi-model
-     workflow evaluation, regression testing.
+**Exit condition**
 
-2. **Model adapters** (`services/api/src/ai/adapter.rs`):
-   - `ModelAdapter` trait (10 methods): provider, model, capabilities, build_request,
-     parse_response, execute, estimate_cost, is_retryable_error, request_timeout.
-   - `AdapterCapabilities` (8 boolean flags): structured_outputs, tool_calling,
-     streaming, max_context_tokens, max_output_tokens, confidence, thinking_trace.
-   - `AdapterRequest` / `AdapterResponse` types.
-   - `MockAdapter` for deterministic CI/testing (never contacts external provider).
-   - Provider-independent interface; no model hardwired into domain logic.
+- Status documents agree on the current baseline.
+- Implemented, integrated, verified, designed-only, deferred and
+  decision-blocked work are explicitly distinguished.
+- Open decisions are explicit and not silently resolved.
+- Reviewed documents contain no unsupported completion claim.
 
-3. **Agent infrastructure** (`services/api/src/ai/experiment.rs`):
-   - `AgentRef` struct (responsibility, model_assignment, agent_version).
-   - Foundation established; no complex multi-agent framework beyond initial
-     responsibilities.
-
-4. **AI orchestration** (`services/api/src/ai/orchestration.rs`):
-   - `orchestrate_task()` end-to-end workflow: contract resolution, capability
-     verification, request building, execution, response parsing, contract validation,
-     escalation check, cost/latency recording, structured result.
-   - `resolve_contract_version()` — maps task categories to contract versions.
-   - `required_capabilities()` — determines capabilities needed for task type.
-   - `validate_against_contract()` — separates operational validation from
-     educational evaluation.
-   - `should_escalate()` / `escalate_task()` — conceptual foundation with
-     provenance preservation.
-   - `translate_provider_error()` — maps provider errors to infrastructure errors.
-
-5. **Model selection and escalation**:
-   - Task-specific model assignments; configurable via `ModelRef`.
-   - Escalation preserves initial model, output, validation results, reason,
-     target, subsequent output, final decision, additional cost and latency.
-   - Educational decision policy separate from model router.
-
-6. **Three initial AI workloads** (defined, testable via MockAdapter):
-   - Student-response interpretation.
-   - Misconception diagnosis.
-   - Adaptive follow-up questioning.
-
-7. **Contracts** (`domain/contracts.rs`):
-   - Versioned contracts: `quira.ai.interpretation.v1`, `quira.diagnosis.v1`,
-     `quira.assessment.v1`, `quira.evidence.v1`, `quira.mastery.v1`,
-     `quira.domain.v1`.
-   - `ContractEnvelope<T>` separates provider identity and contract version from
-     payload.
-   - Explicit validation outcomes: `contract_passed`, `contract_adherence`.
-
-8. **Cost and token usage** (`usage.rs`):
-   - `TokenUsage` with input/output/cached_input tokens.
-   - `ModelPricing` with source/effective_date; `estimate_usd()` from configured
-     prices; records `None` if unknown.
-
-9. **Time formatting** (`time.rs`):
-   - `now_rfc3339()` and `format_unix_seconds()` using Howard Hinnant's algorithm;
-     no chrono dependency.
-
-10. **Secret redaction** (`redact.rs`):
-    - `Redactor` with environment-based secret collection; `redact()`, `redact_json()`.
-    - Bearer token and `sk-` pattern redaction; sensitive key detection.
-
-11. **Documentation** — `docs/ai/` package to be created with:
-    - `AI_ARCHITECTURE.md`, `AI_HARNESS.md`, `MODEL_ADAPTERS.md`,
-      `AGENT_ARCHITECTURE.md`, `ORCHESTRATION.md`, `CONTRACTS.md`,
-      `EVALUATION_METHODOLOGY.md`, `DATASET_DESIGN.md`.
-
-**Verification gaps (not implemented / blocked)**
-
-| Gap | Status |
-|---|---|
-| PostgreSQL migration never executed against live server | 29-table migration unverified; gated tests skip without `TEST_DATABASE_URL`. |
-| Flutter/Dart SDK absent | Dart code not compiled, analysed, formatted or tested. |
-| CI workflow unavailable locally | GitHub Actions not configured; no service container. |
-| Authentication O-002 open | No learner endpoints exposed; AI harness uses synthetic data only. |
-| AI model providers unverified in environment | All adapter tests use MockProvider; no live model calls. |
-| Production TLS / sslmode | Deployment requirement, not enforced in code. |
-| Android runner/device | No SDK/device available. |
-| Full evaluation programme | Deliberately deferred (8 items). |
-
-**Tests executed and results**
-
-| Check | Result |
-|---|---|
-| `cargo fmt --all -- --check` | Passed |
-| `cargo check --all-targets` | Passed |
-| `cargo clippy --all-targets -- -D warnings` | Passed |
-| `cargo test --all-targets` | 93 library tests passed; 0 failed |
-| AI module tests | All pass (error kinds, adapter mock, usage estimation, redaction, time formatting, experiment definitions, orchestration workflow) |
-
-**Awaiting:** Explicit approval to proceed to Phase 4. Phase 4 must not begin 
-until O-002 (authentication/authorization) is decided and Phase 3 verification 
-gaps are acknowledged.
-
-**Phase 4 can begin** after O-002 decided; infrastructure is complete and tested.
+**Exit evidence:** the documentation diff for this change set and the Stage 0
+report written outside the repository. Stage 0 does not certify any build, test,
+migration or deployment.
 
 ---
 
-## Phase 4 — Application foundations
+## 4. Stage 1 — Reproducible engineering baseline
 
-**Goal:** authentication, authorization, user management, learner data ownership,
-API security, Flutter integration, synchronization foundations, and database
-migrations.
+**Goal:** make the existing codebase reproducibly verifiable before adding
+learner functionality.
 
-**Status:** In progress. Critical blocker: O-002 (authentication) must be decided.
-See `tmp/opencode/phase4-implementation-report.md` for detailed design.
+**Expected work**
 
-**Deliverables (planned)**
+1. **Toolchains**
+   - Pin and install Rust, Flutter/Dart, Node/npm and PostgreSQL.
+   - Add repository-level toolchain pins where supported.
+   - Align `apps/mobile/pubspec.yaml` constraints, `pubspec.lock` and the CI
+     Flutter channel.
 
-1. **Authentication and authorization** (O-002):
-   - JWT-based RBAC with access/refresh token lifecycle.
-   - Endpoints: `register`, `login`, `refresh`, `logout`, `password-recovery`,
-     `reset-password`.
-   - Middleware: `AuthUser` extractor, role-permission enforcement.
+2. **Rust verification**
+   - Run `cargo fmt --all -- --check`, `cargo check --all-targets`,
+     `cargo clippy --all-targets -- -D warnings`, and `cargo test`.
+   - Record the actual test counts and any failures. Reconcile the historical
+     83/93/94 discrepancy from output, not from documentation.
+   - Resolve the `Cargo.toml` `0.3.0` versus OpenAPI `0.2.0` version drift and
+     update the contract test accordingly.
 
-2. **User management**:
-   - Account registration, login, secure password storage (Argon2id).
-   - User roles: `learner`, `instructor`, `content_author`, `administrator`, `ai_agent`.
-   - Learner profiles, profile updates, account settings.
+3. **PostgreSQL verification**
+   - Start a disposable PostgreSQL instance.
+   - Apply both migrations from an empty database and from the Phase 1 schema.
+   - Run the gated `postgres_contract` test with `TEST_DATABASE_URL`.
+   - Verify constraints, triggers, views and the curriculum repository against
+     real rows.
+   - Record the four NULL-bypassable checks and the mastery/diagnosis integrity
+     findings as behavioral tests that must fail before the fix and pass after
+     it. Do not mark them fixed in this stage.
 
-3. **Learner data ownership**:
-   - Ownership enforced by `learner_id` from JWT + SQL `WHERE learner_id = $1`.
-   - Append-only evidence and history semantics preserved.
-   - Per-entity ownership rules (sessions, responses, interpretations, evidence,
-     diagnoses, mastery records).
+4. **Flutter verification**
+   - Run `flutter pub get`, formatting, `flutter analyze` and `flutter test`.
+   - Verify the SQLite schema tests and the onboarding/shell tests.
+   - Confirm whether the committed Android runner builds; record the result
+     without claiming device readiness.
 
-4. **API security**:
-   - Authentication middleware, authorization checks.
-   - Request validation (domain constructors).
-   - Rate limiting (auth endpoints: 5/15min per IP).
-   - RFC 9457 Problem Details for all errors.
-   - Request identification (`X-Request-Id`).
-   - Security-sensitive audit records (redacted via `Redactor`).
+5. **Prototype verification**
+   - Run the React prototype typecheck/tests/build and the static UI prototype
+     tests.
+   - Record actual results. Do not extend either prototype into production.
 
-5. **Flutter and backend integration**:
-   - API client with auth token management.
-   - Secure session persistence (Keystore + secure shared prefs).
-   - Authenticated requests, session expiry handling.
-   - Network error handling, loading/retry states.
-   - Consistent API response envelope.
+6. **CI baseline**
+   - Add a PostgreSQL service container and migration execution.
+   - Wire `TEST_DATABASE_URL` so the database test cannot pass by skipping.
+   - Add the static UI prototype job.
+   - Add dependency and security scanning.
+   - Run the workflow and capture results.
 
-6. **Local persistence and synchronization**:
-   - SQLite schema foundations (extends Phase 2).
-   - Response outbox (`PENDING`/`SENT`/`CONFLICT`/`FAILED`).
-   - Synchronization metadata (`sync_token`, `last_sync_at`).
-   - Conflict policy (explicit: append-only supersession, newer wins).
-   - Recovery after interrupted requests (outbox retry on app start).
+**Exit condition:** every command above has been executed in a capable
+environment with captured logs; the migration applies cleanly; Flutter checks
+pass or their failures are recorded; CI runs PostgreSQL-backed verification and
+the static UI checks; no check passes only because it skipped.
 
-7. **Database migrations**:
-   - Execute `20261030000200_domain_foundation.sql` against disposable PostgreSQL.
-   - Migrate authentication tables (users, sessions, refresh_tokens).
-   - Follow conventions: explicit SHA-256 checksum, forward-only, no rollback.
-
-**Verification results (target)**
-
-| Check | Target |
-|---|---|
-| PostgreSQL migration executed | Against disposable database; all 29 tables, triggers, views verified. |
-| Authentication endpoints | All 6 endpoints functional; JWT validation; role enforcement. |
-| Flutter API client | `flutter pub get` successful; `dart format --check` passes; 
-  `flutter analyze` 0 warnings. |
-| Rate limiting | 5 auth attempts per 15 min per IP. |
-| Problem Details format | All errors return RFC 9457; no stack traces leaked. |
-
-**Awaiting:** O-002 decision; explicit approval to proceed.
-
-**Phase 5 can begin** after Phase 4 verification complete and O-006 (AI data 
-handling) resolved.
+**Blocked in the current environment:** no Rust/Cargo, Flutter/Dart, Node/npm,
+PostgreSQL/psql, Docker/Podman, JDK or Android SDK is installed. Stage 1 cannot
+be executed or claimed here.
 
 ---
 
-## Phase 5 — Production Flutter learning experience + offline foundations
+## 5. Stage 2 — Product and architecture decisions
 
-**Goal:** build the real Quira mobile application — not another prototype.
+**Goal:** resolve the decisions required to build the MVP safely. No provider or
+platform is selected by Stage 0.
 
-**Status:** Blocked until Phase 4 complete (O-002, O-006, O-007 resolved, 
-PostgreSQL migration verified). See `tmp/opencode/phase5-readiness-report.md`
-for detailed UI/UX design.
+**Expected decisions**
 
-**Deliverables**
+| Decision | Required outcome | Related item |
+| --- | --- | --- |
+| MVP definition | Written functional acceptance criteria for the learner journey | D2 |
+| Authentication and ownership | Architecture, identity model and provider for learner accounts and resource ownership | D3 / O-002 |
+| Curriculum source and licensing | Source, provenance, permission and seed/import strategy for at least one exam and subject | D6 / O-010 |
+| AI data handling | Permitted context, redaction, provider retention and trace-retention rules before any live AI call | O-006 |
+| CI requirements | Required checks, database service and security baseline | D7 / O-008 |
+| Android identity and signing | Application ID, signing keys and release process | D9 / O-009 |
+| Deployment strategy | Platform, database hosting, secrets, backups and environments | D10 / O-007 |
 
-1. **Application structure** — navigation, screen structure, shared UI components,
-   theme and design system, reusable interaction patterns, loading/error/empty states.
+**Exit condition:** each decision is recorded in `DECISIONS.md` and, where
+architectural, an approved ADR. Open items remain visibly open until then. No
+implementation may assume an unapproved answer.
 
-2. **Onboarding** — welcome, account registration, login, initial learner setup,
-   subject/examination interests, learning preferences.
-
-3. **Learner dashboard** — adaptive dashboard with current activities, subjects,
-   learning progress (per-objective, no single percentage), recommended next actions,
-   outstanding tasks, recent learning history.
-
-4. **Curriculum navigation** — subject selection, topic/subtopic views, learning
-   objectives, prerequisite relationships (verified), available resources, provenance
-   preserved (AlignmentStatus: verified/inferred/unverified).
-
-5. **Learning experience** — starting sessions, presenting explanations (with math
-   expressions and diagrams), asking questions, receiving responses, displaying
-   feedback, maintaining lesson state.
-
-6. **Practice and assessment** — topic practice, objective questions, open-ended
-   questions, question navigation, response submission, feedback, assessment results,
-   evidence recording (assessment must not automatically establish mastery).
-
-7. **Progress and learning history** — demonstrated competence (7 dimensions), 
-   identified learning gaps, insufficient evidence, learning history, progress by
-   objective, retention/transfer evidence when available (no single mastery score).
-
-**Awaiting:** Phase 4 verification complete; O-002 decided; O-006 documented;
-Flutter SDK installed.
-
-**Phase 6 can begin** after Phase 5 UI foundations and offline sync fundamentals
-verified.
+**Current state:** all seven outcomes remain unresolved. ADR 0015 is a
+**proposal**, not an approved authentication decision, and does not resolve
+O-002/D3.
 
 ---
 
-## Phase 6 — Adaptive learning, assessment, retention/transfer, CDG
+## 6. Stage 3 — Production MVP vertical slice
 
-**Goal:** adaptive learning policies, assessment expansion, retention and transfer
-measurements, CDG integration.
+**Goal:** deliver the first working learner-facing product against real content
+and a real database.
 
-**Status:** Blocked until Phase 5 UI foundations verified and learner data 
-available from actual usage.
+**Expected capabilities**
 
-**Deliverables**
+1. Curriculum seed or importer with source provenance, version, hash and licence
+   note; no fabricated hierarchy and no claim of official alignment.
+2. Authentication and learner ownership enforcement per the Stage 2 decision.
+3. Learner, session, response and evidence APIs with ownership filters and
+   idempotent writes.
+4. Database hardening before writes:
+   - fix the four NULL-bypassable `CHECK` constraints;
+   - bind mastery status, dimensions, criteria and evidence to the correct
+     learner and objective;
+   - require supporting, independent evidence for diagnosis confirmation;
+   - reconcile the response draft rule between domain and database;
+   - prevent provenance validation bypass.
+5. Conservative deterministic mastery evaluation persisted through an explicit
+   workflow. No numerical knowledge tracing and no single global score.
+6. Flutter API client, authentication integration and local response capture.
+7. Outbox synchronization with explicit retry and conflict handling.
+8. PostgreSQL integration and behavioral tests for the full write path.
 
-1. Adaptive questioning driven by real learner data.
-2. Retention and transfer measurement (spaced repetition, delayed assessment).
-3. CDG edge integration with `verified`/`inferred`/`unverified` mapping status.
-4. Misconception hypotheses with targeted follow-ups.
-5. Progress views separating activity, completion and evidence.
-6. Educational evaluation of selection policies (not only model outputs).
+**Exit condition:** one learner can onboard, access real curriculum content,
+start a learning session, submit an answer, have evidence recorded, and view
+meaningful progress backed by the real database. A mocked or seeded-only path
+does not satisfy this condition.
 
-**Exit criteria**
-
-- Assessment decisions traceable to objectives and evidence.
-- Retention and transfer measured separately.
-- CDG edges never treated as proof of mastery or transfer.
-- Incomplete curriculum mappings remain visibly incomplete.
-
-**Dependencies:** Phases 4–5; inspected CDG assets; enough learner data to
-evaluate policies ethically.
-
----
-
-## Phase 7 — Interactive AI teaching environment
-
-**Goal:** a persistent, teacher-like lesson experience.
-
-**Status:** Future phase; needs its own detailed design plan.
-
-**Deliverables**
-
-- Lesson-state machine shared with learning engine.
-- Progressive explanation, questioning and demonstration.
-- Diagrams and mathematical rendering as versioned artefacts.
-- Student interruptions, questions and clarification.
-- Real-time transport with reconnection and resumable state.
-- Multimodal input/output with provenance.
-- Continuous understanding checks feeding the same evidence model.
-- Safety, moderation and educational-quality evaluation for live teaching.
-
-**Exit criteria:** defined by a separate detailed architecture and evaluation
-plan before implementation. Phase 7 must not create a parallel learner model.
-
-**Dependencies:** Phases 3–6; a dedicated design phase.
+**Dependencies:** Stage 1 baseline, Stage 2 decisions, database hardening (D5).
+**Current state:** not started. No learner write endpoint, authentication table,
+curriculum seed or sync engine exists.
 
 ---
 
-## Phase 8 — Production readiness + continuous improvement
+## 7. Stage 4 — Flutter product completion
 
-**Goal:** operate responsibly and improve from evidence.
+**Goal:** complete the learner-facing mobile experience for a release candidate.
 
-**Status:** Future phase.
+**Expected work**
 
-**Deliverables**
+- Full onboarding-to-progress journey against the real API.
+- Offline operation and synchronization for the supported study path.
+- Retry, conflict, error and empty states that state limitations honestly.
+- Accessibility review and fixes.
+- Android application identity and release signing.
+- Physical-device testing, including a low-end device and unreliable network.
 
-- Security and privacy review, threat model and penetration testing.
-- Performance and battery optimisation on target devices.
-- Offline reliability and sync fault injection.
-- Model reliability, cost optimisation and escalation tuning.
-- Monitoring, alerting, audit review and incident response.
-- Educational quality evaluation with learners and educators.
-- Deployment hardening, backups, disaster recovery and migration rehearsals.
-- User testing and accessibility audit.
-- Retention, deletion and consent operations.
+**Exit condition:** an installable release candidate runs the full journey on a
+physical Android device, including offline capture and later synchronization,
+with signing, identity and known limitations recorded.
 
-**Exit criteria:** production readiness review signed off; no unresolved
-critical security, privacy or educational-integrity issue.
+**Current state:** not started. The Flutter app is a local UI foundation with no
+HTTP, auth or sync client.
 
 ---
 
-## Cross-phase risks and gates
+## 8. Stage 5 — AI harness revival
 
-| Risk | Gate |
-|---|---|
-| Flutter SDK absent | Phase 1 mobile checks and platform runner generation must run in a Flutter-capable environment before Phase 5 begins |
-| PostgreSQL/Docker absent | Migration and repository integration must be executed in CI or a provisioned environment before Phase 2 schema is accepted |
-| CDG structure unknown | Inspect real assets before freezing curriculum schema; never fabricate mappings |
-| Model identifiers/pricing unverified | Verify from official documentation before Phase 3 integration |
-| Low-end Android performance | Measure on target hardware before Phase 5 exit |
-| AI overreach | No learner-visible AI conclusion without a contract, trace and evaluation baseline |
-| Data privacy | Retention/deletion and provider-context rules approved before production learner data |
+**Goal:** revive the preserved AI design spike only after the production MVP.
+
+**Expected work**
+
+1. Reconcile the orphaned modules with `ai/mod.rs`; resolve the static compile
+   and interface errors.
+2. Declare the modules in the build only when they compile and their tests run.
+3. Implement the missing `ExperimentStore` and persistence path.
+4. Define explicit, versioned contracts and schemas for the intended workloads
+   rather than relying on a generic envelope.
+5. Add evaluation datasets, prompts, rubrics and mock-only execution.
+6. Run reproducible mock experiments and publish comparison reports.
+7. Introduce provider adapters only after O-006 (AI data handling) is decided.
+8. Keep AI outside the production request path until a learner-visible decision
+   has a contract, trace, validation and evaluation basis.
+
+**Exit condition:** the harness compiles, mock-only experiments run
+reproducibly, datasets and reports are versioned, and no live learner data is
+sent to a provider without an approved data-handling decision.
+
+**Current state:** deferred. `adapter.rs`, `experiment.rs` and
+`orchestration.rs` are orphaned; `evals/README.md` is an empty placeholder; there
+is no experiment store, dataset or live provider. The code is preserved, not
+operational.
+
+---
+
+## 9. Stage 6 — Production readiness
+
+**Goal:** operate the MVP responsibly in a real environment.
+
+**Expected work**
+
+- Select and configure the deployment platform (D10).
+- Enforce TLS, including `sslmode=verify-full` or the provider equivalent for
+  database connections.
+- Configure backups and demonstrate restore and recovery.
+- Add monitoring, alerting, audit review and incident-response runbooks.
+- Add rate limits, CORS and request-size controls appropriate to the exposed
+  clients.
+- Complete a security and privacy review, including dependency scanning.
+- Run performance and load tests against realistic content and devices.
+- Rehearse migrations, rollback and disaster recovery.
+
+**Exit condition:** a production readiness review is passed; staging and
+rollback are demonstrated; no unresolved critical security, privacy or
+educational-integrity issue remains.
+
+**Current state:** not started. There is no container image, production
+deployment, backup, monitoring stack or platform decision.
+
+---
+
+## 10. Cross-stage gates and risks
+
+| Risk or dependency | Gate |
+| --- | --- |
+| Toolchains absent | Stage 1 cannot be claimed until Rust, Flutter, Node, PostgreSQL and a container runtime are available and checks have executed |
+| PostgreSQL migration unexecuted | No database claim is accepted until migrations and behavioral tests run against disposable PostgreSQL |
+| Authentication undecided | No learner endpoint may be exposed before D3, even as a stub |
+| Curriculum licensing and seed undecided | No production content import or official-alignment claim before D6 |
+| Database integrity gaps | No learner write API before the Stage 3 hardening gate (D5) |
+| Android identity/signing unresolved | No release candidate or store build before D9 |
+| Deployment platform unselected | No staging or production claim before D10 |
+| AI harness deferred | No AI work before Stage 5; no live provider before O-006 |
+| Low-end Android performance unmeasured | Measure on target hardware before Stage 4 exit |
+| AI overreach | No learner-visible AI conclusion without contract, trace, validation and evaluation evidence |
 | Scope drift toward CBT | Every question must have an objective, evidence requirement and assessment purpose |
 
 ---
 
-## Current recommendation
+## 11. Current recommendation
 
-Proceed to **Phase 4 — Application foundations**, after approval of O-002 
-decision. The first Phase 4 task should be implementing the authentication 
-middleware and endpoints, because both constrain user-facing workflows in 
-Phase 5. Do not start AI integration or the learning engine until authentication 
-is in place and the PostgreSQL migration has been executed against a real database.
+Proceed through Stage 0 review, then Stage 1 in a capable environment. Do not
+start Stage 3 until Stage 2 has resolved authentication, curriculum licensing and
+the MVP acceptance criteria. Do not start Stage 5 before the MVP is working.
 
-**Phase 3 is complete** (implemented but not fully verified). The AI harness,
-model adapter interface, orchestration foundation, and three initial workloads 
-are implemented and tested via MockAdapter. Verification gaps are documented 
-and acknowledged. Phase 4 can begin immediately after O-002 decision.
+The immediate next action after Stage 0 approval is to establish the reproducible
+baseline, not to add features. Do not treat the existing AI harness, the domain
+schema, the Flutter screens or either prototype as evidence that the MVP exists.

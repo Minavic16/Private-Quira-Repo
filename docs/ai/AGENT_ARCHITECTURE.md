@@ -1,8 +1,10 @@
 # Agent Architecture — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). `AgentRef` struct and foundation
-established. No complex multi-agent framework beyond initial responsibilities.
-Agent infrastructure will be completed as part of Phase 4 application foundations.
+**Status:** Existing design and implementation spike, intentionally deferred
+(2026-11-19). `AgentRef` is defined in `services/api/src/ai/experiment.rs`,
+which is not declared in `ai/mod.rs`; it is not compiled or tested. This
+document describes design intent, not an operating agent system. See
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Purpose
 
@@ -78,18 +80,20 @@ description (via `resolve_contract_version()`).
 
 ## 5. Verification Status
 
-| Check | Result |
+**No agent verification was performed in Stage 0.** The containing module is
+undeclared and no Rust toolchain was available.
+
+| Check | Current status |
 |---|---|
-| `cargo check --lib` | Passes (AgentRef only) |
-| `cargo test --lib` (AI agent) | All pass (AgentRef struct tests) |
-| Complex multi-agent framework | 0 implemented (beyond initial responsibilities) |
-| Live agent execution | 0 (all MockAdapter) |
-| `cargo fmt -- --check` | Passes |
-| `cargo clippy --lib -- -D warnings` | Passes |
+| `cargo check` / `cargo test` | **Not run in Stage 0** |
+| `AgentRef` tests | Historical claim only; module undeclared |
+| Complex multi-agent framework | 0 implemented |
+| Live agent execution | 0 |
+| Agent execution lifecycle | Not implemented; design intent only |
 
-## 6. To Support Phase 4
+## 6. To Support Stage 5
 
-- Complete agent execution lifecycle (currently foundation only).
+- Complete the agent execution lifecycle after the module is declared.
 - Define permitted context for each agent responsibility.
 - Specify input/output contract details per responsibility.
 - Implement error and escalation behaviour per responsibility.

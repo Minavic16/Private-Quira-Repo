@@ -8,7 +8,8 @@
 
 The Flutter client and future clients need a stable, inspectable API. The first
 workflows are resource-oriented (learners, sessions, responses, evidence), while
-Phase 7 will add real-time teaching interaction.
+A future real-time teaching stage, beyond the current Stage 0–6 sequence, will
+add real-time teaching interaction.
 
 A convention is needed now so early endpoints do not establish accidental
 patterns that later contracts must preserve.
@@ -32,8 +33,8 @@ patterns that later contracts must preserve.
 - **Auth:** bearer tokens over TLS; no learner endpoint is public before auth.
 - **Deprecation:** documented in the contract, with an overlap window.
 
-REST is not replaced by a real-time transport in Phase 7. Streaming complements
-it; durable state remains addressable through resources.
+REST is not replaced by a real-time transport in that future stage. Streaming
+complements it; durable state remains addressable through resources.
 
 ## Consequences
 

@@ -1,9 +1,10 @@
 # Quira Domain Contracts
 
-**Status:** Phase 2. Rust contracts and read-only HTTP contracts are implemented.
-Learner-facing mutation contracts exist as domain inputs but are not exposed over
-HTTP.
-**Last reviewed:** 2026-10-30.
+**Status:** historical Phase 2 contracts. Rust contracts and read-only HTTP
+contracts exist in source; learner-facing mutation contracts exist as domain
+inputs but are not exposed over HTTP. Current implementation status, including
+integration and verification, is authoritative in [`README.md`](../../README.md).
+**Last reviewed:** 2026-11-19.
 
 This document describes what the software accepts and produces, how invalid or
 uncertain results are represented, and how contracts are versioned. Educational
@@ -21,7 +22,7 @@ failure behaviour.
 | Persistence contract | `services/api/migrations/*.sql` | Keys, constraints, append-only triggers, views |
 | HTTP contract | `contracts/openapi/quira.v1.json` | Public REST surface, DTOs and Problem Details |
 | Device contract | `apps/mobile/lib/core/database/app_database.dart` | Local cache, outbox and sync cursors |
-| AI interaction contract | Version constants and `Provenance` now; provider contracts in Phase 3 | Provider/model identity and validation provenance |
+| AI interaction contract | Version constants and `Provenance` now; provider contracts deferred to Stage 5 | Provider/model identity and validation provenance |
 
 Phase 2 does **not** define a general JSON Schema registry or a service-to-service
 protocol. REST/JSON is the only network contract. There is no gRPC, Protobuf or
@@ -369,9 +370,10 @@ A future AI output cannot:
 - overwrite historical evidence;
 - present a structurally valid answer as educationally correct.
 
-The Phase 3 harness will evaluate quality, failure modes, cost and latency against
-the same contracts. Phase 2 does not implement routing, escalation, prompt
-execution or trace storage.
+The deferred Stage 5 harness will evaluate quality, failure modes, cost and
+latency against the same contracts. Phase 2 (historical) did not implement
+routing, escalation, prompt execution or trace storage, and neither does the
+current tree.
 
 ---
 
@@ -393,7 +395,9 @@ execution or trace storage.
 
 ## 10. Test coverage
 
-| Area | Test location | Result |
+Results are the Phase 2 report; **Stage 0 did not re-execute them**.
+
+| Area | Test location | Reported result |
 | --- | --- | --- |
 | Domain constructors and transitions | `src/domain/*` unit tests | 83 pass |
 | Seven educational edge cases (nine tests) | `tests/educational_edge_cases.rs` | 9 pass |

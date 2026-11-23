@@ -53,7 +53,7 @@ reliability requirement.
 
 - No Kubernetes, service mesh, event bus or message broker without evidence.
 - No circular module dependencies.
-- Do not create empty modules for future phases; add them with real behaviour.
+- Do not create empty modules for future stages; add them with real behaviour.
 
 ## Alternatives considered
 

@@ -1,7 +1,7 @@
 # Evaluation harness and datasets
 
-**Status:** empty placeholder. No evaluations have been run. Nothing here is a
-claim about model quality.
+**Status:** empty placeholder, deferred to Stage 5. No evaluations have been run
+and no harness exists. Nothing here is a claim about model quality.
 
 This directory will hold Quira's provider-independent AI evaluation
 infrastructure. It is separate from the production request path and must never be
@@ -11,7 +11,7 @@ imported by `services/api` runtime code.
 
 ```text
 evals/
-├── harness/                 Phase 3 runner (language decision P-002)
+├── harness/                 Stage 5 runner (language decision P-002)
 ├── datasets/
 │   └── <workload>/
 │       └── <version>.jsonl  Versioned, provenance-tracked examples
@@ -68,7 +68,7 @@ The harness must eventually cover assessment and intervention as well.
 | Intervention | Educational usefulness, correctness, boundary compliance |
 | System | Cost per decision, latency percentiles, escalation rate and benefit |
 
-Rubrics and thresholds are Phase 3 decisions. They must be agreed before results
+Rubrics and thresholds are Stage 5 decisions. They must be agreed before results
 are used to promote a model.
 
 ## Model candidates

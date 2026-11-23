@@ -1,11 +1,13 @@
 # Quira API
 
 The Rust backend monolith. Axum and Tokio provide HTTP; PostgreSQL is the system
-of record; AI providers will sit behind adapters in later phases.
+of record; AI providers will sit behind adapters in later stages.
 
-**Phase 2 scope:** the educational domain, a 29-table PostgreSQL schema, a
-read-only curriculum API and an explicit curriculum repository. No learner,
-response, evidence, diagnosis, intervention or mastery endpoints exist yet.
+**Current scope (Phase 2 baseline):** the educational domain, a 29-table
+PostgreSQL schema, a read-only curriculum API and an explicit curriculum
+repository. No learner, response, evidence, diagnosis, intervention or mastery
+endpoints exist yet. The service was not built or run in Stage 0; current status
+is authoritative in the repository [`README.md`](../../README.md).
 
 ## Endpoints
 
@@ -25,11 +27,15 @@ Curriculum routes fail closed with `503 service_unavailable` when no repository
 is configured. They contain no learner data.
 
 ```text
-GET /health/live   200  {"status":"ok","service":"quira-api","version":"0.2.0"}
+GET /health/live   200  {"status":"ok","service":"quira-api","version":"0.3.0"}
 GET /health/ready  503  {"type":"about:blank","title":"Service unavailable",...,"code":"service_unavailable"}
-GET /api/v1/meta   200  {"service":"quira-api","version":"0.2.0","api_version":"v1"}
+GET /api/v1/meta   200  {"service":"quira-api","version":"0.3.0","api_version":"v1"}
 GET /api/v1/nope   404  {"type":"about:blank","title":"Not found",...,"code":"not_found"}
 ```
+
+The runtime version comes from `Cargo.toml` (`0.3.0`). The OpenAPI document is
+still `0.2.0`; the version mismatch is recorded in the repository README and must
+be reconciled in Stage 1.
 
 Every response carries `x-request-id`. A caller-supplied ID is preserved;
 otherwise a UUID is generated. The ID is also used in logs and traces.
@@ -117,22 +123,28 @@ src/
   main.rs              process startup and graceful shutdown
 ```
 
-Application workflows and AI adapters arrive when a real workflow needs them.
+Application workflows and a real AI adapter path are not implemented. The
+existing AI modules are a deferred, undeclared design spike; see Stage 5.
 Do not create empty module trees in advance.
 
 ## Verification
 
-Executed on 2026-10-30 in the current ARM64 Linux environment:
+Results reported on 2026-10-30. They were **not re-executed in Stage 0** (no
+Rust, PostgreSQL or Flutter toolchain was installed).
 
-| Check | Result |
+| Check | Historical result |
 | --- | --- |
-| `cargo fmt --all -- --check` | Passed |
-| `cargo check --all-targets` | Passed |
-| `cargo clippy --all-targets -- -D warnings` | Passed |
-| `cargo test --all-targets` | 83 library, 6 contract, 9 edge-case tests passed |
+| `cargo fmt --all -- --check` | Reported passed |
+| `cargo check --all-targets` | Reported passed |
+| `cargo clippy --all-targets -- -D warnings` | Reported passed |
+| `cargo test --all-targets` | Reported: 83 library, 6 contract, 9 edge-case tests passed |
 | Live PostgreSQL test | **Skipped** (`TEST_DATABASE_URL` unset) |
 | Migration against live PostgreSQL | **Not run** |
 | Flutter/Dart checks | **Not run** (SDK absent) |
+
+The historical test counts are not currently verified; other documents have
+stated 93 library tests, and static inspection counts 94 test attributes in
+declared modules.
 
 ## Limitations
 
@@ -140,7 +152,9 @@ Executed on 2026-10-30 in the current ARM64 Linux environment:
 - No authentication, authorization, CORS or rate limiting.
 - No learner, response, evidence, diagnosis, intervention or mastery HTTP
   endpoints; learner data is blocked on the authentication decision.
-- No AI adapters, orchestration, contracts registry, harness or traces.
+- No integrated AI path: `adapter.rs`, `experiment.rs` and `orchestration.rs`
+  are an undeclared design spike; there is no live provider, harness run or trace
+  store. AI is deferred to Stage 5.
 - No response/evidence mastery persistence adapter; curriculum reads only.
 - The readiness failure is logged by `tower-http` as an error even though it is
   an expected state during local startup; observability tuning is deferred.

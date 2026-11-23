@@ -1,10 +1,12 @@
 # Quira Mastery Model
 
-**Status:** Phase 2 conservative evaluator. Implemented in
+**Status:** historical Phase 2 conservative evaluator. It exists in
 `services/api/src/domain/mastery.rs` (with the shared dimension vocabulary in
 `dimension.rs`) and the mastery tables in the Phase 2 migration. No mastery HTTP
-endpoint or learner-facing mastery display exists.
-**Last reviewed:** 2026-10-30.
+endpoint or learner-facing mastery display exists. Current implementation status,
+including integration and verification, is authoritative in
+[`README.md`](../../README.md).
+**Last reviewed:** 2026-11-19.
 
 Mastery is an evidence-linked decision about one learner, one objective and
 specific dimensions. It is never a universal percentage, a streak or a count of
@@ -183,8 +185,9 @@ The evaluator enforces two independent safeguards:
 
 A correct answer to a difficult question is still one observation. Task
 complexity does not substitute for evidence of understanding, retention or
-transfer. This is tested directly in
-`a_correct_answer_to_a_difficult_question_does_not_establish_understanding`.
+transfer. The Phase 2 record reports direct coverage in
+`a_correct_answer_to_a_difficult_question_does_not_establish_understanding`;
+Stage 0 did not re-execute it.
 
 Likewise, two correct answers in the same session do not establish independence.
 The sessions are counted, not the raw number of attempts.
@@ -291,7 +294,7 @@ meant last month.
 - Learner-facing progress displays.
 - Notifications or study recommendations.
 
-These are Phase 6 (and later) concerns. Any future algorithm must preserve the
+These are later-stage concerns, beyond the MVP. Any future algorithm must preserve the
 objective/dimension specificity, evidence links, historical decisions and the
 prohibition on universal percentages.
 
@@ -301,9 +304,9 @@ prohibition on universal percentages.
 
 | Capability | Status |
 | --- | --- |
-| Seven mastery dimensions | Implemented |
-| Criteria validation | Implemented and unit-tested |
-| Conservative evaluator | Implemented and unit-tested |
+| Seven mastery dimensions | Implemented in source |
+| Criteria validation | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
+| Conservative evaluator | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
 | Append-only evaluation schema | Authored; not executed here |
 | Evaluation persistence adapter | Not implemented |
 | Mastery API | Not implemented |

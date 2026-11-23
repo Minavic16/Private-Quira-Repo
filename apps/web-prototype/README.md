@@ -20,8 +20,9 @@ npm run build
 npm run preview    # http://localhost:4173
 ```
 
-The current build is being served from `http://127.0.0.1:4173` by the preview
-process started for this review.
+The current build is not being served by a persistent preview process. Run the
+commands above to inspect it locally. This is a design and behaviour reference,
+not a deployed application.
 
 ## What works
 
@@ -57,7 +58,8 @@ Screens:
   the production-direction note, kept out of the normal study flow.
 - **Not found** — invalid routes.
 
-Working interactions verified end to end:
+The delivered prototype reported these interactions as verified end to end; they
+were **not re-run in Stage 0**:
 
 - Empty local state → setup prompt → select JAMB UTME and WAEC plus all three
   subjects → no continuation card is invented; Today moves straight to subject
@@ -150,7 +152,7 @@ synced store later.
 
 Production is a **Flutter + Dart** client, a **Rust** backend, **PostgreSQL** on
 the server and **SQLite plus a controlled content cache** on the device. The
-Phase 2 domain foundation now exists under [`/apps/mobile`](../mobile) and
+current foundation exists under [`/apps/mobile`](../mobile) and
 [`/services/api`](../../services/api); the learning engine does not. Studying
 must work offline; leaderboards and cross-device sync may require connectivity.
 See [`/ARCHITECTURE.md`](../../ARCHITECTURE.md) and
@@ -191,32 +193,33 @@ once-daily greeting on Today.
 - Reduced-motion preference is respected by CSS and by the lesson outline scroll.
 - No web fonts, images, video, analytics, or third-party runtime requests. The app
   is a single HTML entry plus CSS and JS.
-- Current production output: **JS 277.1 kB raw / 83.9 kB gzip**, **CSS 31.1 kB
-  raw / 5.9 kB gzip**. `node_modules` is 96 MB on disk; the build output is
-  309 kB.
+- Reported build output (not re-run in Stage 0): **JS 277.1 kB raw / 83.9 kB
+  gzip**, **CSS 31.1 kB raw / 5.9 kB gzip**. `node_modules` was 96 MB on disk;
+  the build output was 309 kB.
 - Target: modern mobile Chrome/Android WebView (the layout uses CSS grid,
   `clamp`, `dvh` with a `vh` fallback, and `:has` for the option focus ring).
 
 ## Verification
 
-Commands and results from the delivered state:
+Commands and historical results from the delivered state. **Stage 0 did not
+re-run these checks** (Node is absent); treat them as reported, not current.
 
 ```bash
 npm run typecheck
-# tsc --noEmit — exit 0
+# tsc --noEmit — reported exit 0
 
 npm test
 # node --test "test/**/*.test.ts"
-# 40 tests, 40 pass, 0 fail
+# reported: 40 tests, 40 pass, 0 fail
 
 npm run build
-# exit 0
+# reported exit 0
 # JS 277.14 kB raw / 83.92 kB gzip
 # CSS 31.09 kB raw / 5.89 kB gzip
 
 npm run verify:ui
 # Requires `npm run preview` on port 4173; drives it with Playwright + Chromium.
-# 52 logged steps, including 30 screenshots; all passed.
+# reported: 52 logged steps, including 30 screenshots; all passed.
 ```
 
 `scripts/verify-ui.mjs` checks the full journey, persistence across a reload,
@@ -233,10 +236,11 @@ submission, retry and summary states, progress numbers, local reset, the
 description-free Learn index, and **no horizontal overflow** at 360px, 390px and
 1366px. It fails on console errors, page errors or failed requests.
 
-Visual verification was performed by inspecting the Playwright screenshots at
-390×844 (mobile), 360×800 (narrow mobile) and 1366×900 (desktop). Full-page
-screenshots are captured with fixed/sticky chrome temporarily neutralised so the
-document can be inspected; viewport screenshots preserve the real chrome.
+The delivered prototype reported visual verification by inspecting Playwright
+screenshots at 390×844 (mobile), 360×800 (narrow mobile) and 1366×900 (desktop);
+this was **not re-performed in Stage 0**. Full-page screenshots were captured with
+fixed/sticky chrome temporarily neutralised so the document could be inspected;
+viewport screenshots preserve the real chrome.
 
 The **Frontend Design plugin was not available** in this environment, so the
 visual review was done directly against the rendered app rather than through that
@@ -283,7 +287,7 @@ native bindings should work and CSS minification can be re-enabled.
   enough, and the product should not pretend otherwise.
 - The temporary text wordmark is not a brand decision.
 
-The next step is Phase 2: domain contracts, the core data model and the minimum
-API/database entities for the first learning workflow. Do not add the learning
-engine to this prototype; its tested learner-state rules are reference behaviour
-for the Flutter implementation.
+The prototype is frozen as a design and behaviour reference. Current work
+follows [`ROADMAP.md`](../../ROADMAP.md) Stage 0–6. Do not add the learning engine
+to this prototype; its tested learner-state rules are reference behaviour for the
+Flutter implementation.

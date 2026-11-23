@@ -1,9 +1,11 @@
 # Quira — Project Context
 
-**Status:** living product and engineering context. Last reviewed 2026-10-30.
+**Status:** living product and engineering context. Last reviewed 2026-11-19.
 **Scope of this document:** why Quira exists, what it must become, and the
-educational constraints that every phase must respect. Implementation detail
-lives in [`ARCHITECTURE.md`](ARCHITECTURE.md); the domain model lives in
+educational constraints that every stage must respect. This document describes
+product intent, not current implementation status. The authoritative current
+status is in [`README.md`](README.md); implementation detail lives in
+[`ARCHITECTURE.md`](ARCHITECTURE.md); the domain model lives in
 [`docs/domain/`](docs/domain/); sequencing lives in [`ROADMAP.md`](ROADMAP.md).
 
 ---
@@ -18,9 +20,11 @@ in unfamiliar situations.
 - **Next market:** WAEC candidates and other secondary-school learners.
 - **Longer term:** other examinations and educational contexts, if the evidence
   supports expansion.
-- **Current phase:** Phase 2 domain foundation. The educational vocabulary,
-  PostgreSQL schema and read-only curriculum API exist. No AI calls, learner
-  endpoints or learning workflows exist yet.
+- **Current position:** Stage 0 documentation truth reset. The historical Phase 2
+  work produced the educational vocabulary, a PostgreSQL schema and a read-only
+  curriculum API. No AI calls, learner endpoints or learning workflows exist
+  yet. Quira is not an MVP. See [`README.md`](README.md) for the authoritative
+  status.
 
 Quira is **not** a conventional examination application, CBT platform, question
 bank or chatbot. A question bank optimises for exposure and scores. Quira must
@@ -50,11 +54,11 @@ teacher, not a sequence of generated messages. The teacher should be able to:
 9. Move between explanation, questioning, demonstration and assessment.
 10. Maintain the context and state of an ongoing lesson.
 
-This is a future capability (Phase 7). It is not in scope now. The constraint it
-places on today's design is real: lessons, objectives, evidence, assessment,
-learner profiles and interventions must be shared domain concepts, not
-chat-session-specific inventions. A future teaching session must be able to read
-and write the same evidence model as independent study.
+This is a future capability beyond the current MVP stages. It is not in scope
+now. The constraint it places on today's design is real: lessons, objectives,
+evidence, assessment, learner profiles and interventions must be shared domain
+concepts, not chat-session-specific inventions. A future teaching session must
+be able to read and write the same evidence model as independent study.
 
 ---
 
@@ -201,10 +205,12 @@ Every assessment question should have:
 Difficulty must serve an educational purpose. Do not introduce arbitrary
 ambiguity, misleading wording or unnecessary obstacles.
 
-### 3.13 How Phase 2 encodes these requirements
+### 3.13 How the historical Phase 2 work encodes these requirements
 
-Phase 2 deliberately encodes the requirements as constrained types and database
-relationships rather than prose alone:
+The Phase 2 record (see [`docs/phases/PHASE_2.md`](docs/phases/PHASE_2.md))
+deliberately encoded the requirements as constrained types and database
+relationships rather than prose alone. These are domain and schema foundations,
+not a verified learner workflow:
 
 - A response references one immutable question version; changing a question
   creates a new version and cannot rewrite historical assessment records.
@@ -246,18 +252,24 @@ The CDG should eventually help Quira:
 - Support assessment selection.
 - Connect objectives across topics and subjects.
 
-### Inspected state
+### Inspected state — historical claim, not reproducible from this checkout
 
-Before freezing the Phase 2 schema, the GLM Academy Mathematics export was
-inspected. It contained 450 entities: 103 knowledge components, 99 task models,
-162 methods, 82 items, 3 subjects and 1 misconception. It also contained 725
-reified claims, 359 evidence records and 86 sources. It did **not** contain
-`CurriculumFramework` or `CurriculumItem` rows.
+The Phase 2 record states that, before freezing the schema, the GLM Academy
+Mathematics export at `examples/math_cdg_v2.json` was inspected. That file is
+**absent from the repository and from Git history**, so the inspection claim
+cannot be reproduced from the current checkout. The counts below are retained as
+the historical record, not as independently verified facts.
+
+The record says the export contained 450 entities: 103 knowledge components, 99
+task models, 162 methods, 82 items, 3 subjects and 1 misconception. It also
+contained 725 reified claims, 359 evidence records and 86 sources. It did **not**
+contain `CurriculumFramework` or `CurriculumItem` rows.
 
 Quira therefore retains its own subject/topic/objective/competency model and
 records external references with provenance. It does not invent a topic hierarchy
 that the export does not contain. Biology CDG work is on hold pending explicit
-authorization.
+authorization. No curriculum seed or importer exists, so a fresh database has no
+usable content. Content source, licensing and seed strategy remain open (D6).
 
 Constraints:
 
@@ -335,6 +347,12 @@ Quira will maintain provider-independent evaluation infrastructure. “Experimen
 has a broader meaning: Quira itself is an ongoing experiment, and the harness is
 infrastructure for controlled AI evaluations within that continuous-improvement
 approach.
+
+The harness is **not operational**. Existing AI code is a design and
+implementation spike preserved for Stage 5; it is not integrated into the Rust
+build, has not been compiled or tested as a harness, and does not call a
+provider. See [`README.md`](README.md) and
+[`docs/ai/AI_ARCHITECTURE.md`](docs/ai/AI_ARCHITECTURE.md).
 
 The harness must support:
 
@@ -421,7 +439,7 @@ Persistence must be designed around learner identity, study configuration,
 curriculum structures, learning objectives, content and questions, sessions,
 responses, evidence, diagnoses and supporting evidence, assessment decisions,
 interventions, mastery records, model traces, contract/prompt versions, and
-experiment results. Implement only what each phase needs.
+experiment results. Implement only what each stage needs.
 
 ### 8.5 Offline first
 
@@ -453,21 +471,26 @@ and learner-state behaviour without treating its React stack as production.
 
 ---
 
-## 9. Delivery phases
+## 9. Delivery stages
 
-| Phase | Focus | Status |
+The approved sequence is Stage 0–6. Detail and exit evidence are in
+[`ROADMAP.md`](ROADMAP.md); current status is in [`README.md`](README.md).
+Historical Phase 0–2 records remain in `docs/phases/` as evidence of what was
+reported at the time. The former Phase 3–8 plan is superseded for planning
+purposes.
+
+| Stage | Focus | Status |
 | --- | --- | --- |
-| 0 | Repository inspection, architecture, documentation | Complete |
-| 1 | Production foundation: monorepo, Flutter skeleton, Rust API, config, PostgreSQL, SQLite, API conventions, migrations, logging/errors, tests, CI, docs | Complete with documented verification limits |
-| 2 | Domain contracts, core data model, minimum entities for the first workflow | Not started; requires approval |
-| 3 | AI harness, adapters, traces, contract validation, evaluation, routing/evaluation | Planned |
-| 4 | First end-to-end learning workflow | Planned |
-| 5 | Production Flutter learning experience and offline sync foundations | Planned |
-| 6 | Adaptive learning, assessment expansion, retention/transfer, CDG integration | Planned |
-| 7 | Interactive AI teaching environment | Future; needs its own detailed plan |
-| 8 | Production readiness and continuous improvement | Future |
+| 0 | Documentation truth reset and authoritative status | Documentation reconciled; review pending |
+| 1 | Reproducible engineering baseline (toolchains, builds, tests, migrations, CI) | Not started; toolchains absent in the current environment |
+| 2 | Product and architecture decisions (MVP, auth, content, deployment, Android) | Not started; D3, D6, D9 and D10 remain open |
+| 3 | Production MVP vertical slice (content, auth, writes, hardening, Flutter integration) | Not started; blocked by D3, D5 and D6 |
+| 4 | Flutter product completion and device release candidate | Not started |
+| 5 | AI harness revival after the MVP | Deferred by D4 |
+| 6 | Production readiness and operations | Not started; blocked by D10 |
 
-See [`ROADMAP.md`](ROADMAP.md) for dependencies and exit criteria.
+See [`ROADMAP.md`](ROADMAP.md) for dependencies and exit criteria. No stage
+beyond Stage 0 is complete, and no future stage is in progress.
 
 ---
 
@@ -512,9 +535,10 @@ See [`ROADMAP.md`](ROADMAP.md) for dependencies and exit criteria.
 
 ## 12. Where to go next
 
+- Current implementation status: [`README.md`](README.md)
 - System design and module boundaries: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Sequence and exit criteria: [`ROADMAP.md`](ROADMAP.md)
 - Approved, provisional and open decisions: [`DECISIONS.md`](DECISIONS.md)
 - Local setup and conventions: [`DEVELOPMENT.md`](DEVELOPMENT.md)
 - Deployment reference: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
-- Phase 1 evidence and limitations: [`docs/phases/PHASE_1.md`](docs/phases/PHASE_1.md)
+- Historical Phase 1 evidence and limitations: [`docs/phases/PHASE_1.md`](docs/phases/PHASE_1.md)

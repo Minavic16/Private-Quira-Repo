@@ -1,8 +1,10 @@
 # AI Orchestration — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). `orchestrate_task()` end-to-end
-workflow fully implemented and tested. All orchestration tests pass. Verification
-gaps: O-002, O-006, O-007 open; no live model calls.
+**Status:** Existing design and implementation spike, intentionally deferred
+(2026-11-19). `orchestration.rs` is **not declared** in
+`services/api/src/ai/mod.rs`; it is not compiled or tested and contains static
+compile/interface mismatches. No provider call exists. See
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Overview
 
@@ -143,7 +145,7 @@ escalation conditions (e.g. "escalate to stronger model if confidence < 0.5",
 
 ### 3.5 `escalate_task<A: ModelAdapter>(adapter: &A, previous_output: &AdapterResponse, validation: &ExperimentValidation, task: &str) -> Result<(AdapterResponse, EscalationRecord), AiError>`
 
-Provides the mechanical foundation for escalation. For Phase 3, records that
+Provides the mechanical foundation for escalation. In the original design spike, records that
 escalation was requested but no escalation target is configured, and returns the
 original output with an escalation marker.
 
@@ -223,7 +225,7 @@ This allows the orchestration to verify: `for (cap_name, required_bool) in &requ
 The orchestration provides the mechanical foundation; the policy decision is
 separate:
 
-- `should_escalate()` returns `false` by default (no auto-escalation in Phase 3).
+- `should_escalate()` returns `false` by default (no auto-escalation in the design spike).
 - `escalate_task()` records that escalation was requested but no target is
   configured, returning the original output with an escalation marker.
 - In production, the caller would configure escalation targets and conditions,
@@ -259,21 +261,22 @@ If the caller wishes to record cost across multiple runs, they should accumulate
 
 ## 9. Verification Status
 
-| Check | Result |
+**No orchestration verification was performed in Stage 0.** The module is
+undeclared, so none of its code or tests is compiled.
+
+| Check | Current status |
 |---|---|
-| `cargo check --lib` | Passes |
-| `cargo test --lib` (orchestration) | All pass (9 orchestration tests) |
-| `cargo fmt -- --check` | Passes |
-| `cargo clippy --lib -- -D warnings` | Passes |
-| Live model calls | 0 (all MockAdapter) |
-| Provider-agnostic operation | Verified (no model hardwired into domain logic) |
+| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
+| Orchestration tests | **Not compiled**; six test attributes exist in an undeclared module |
+| Live model calls | 0 |
+| Provider-agnostic operation | Design intent only; no runnable path |
+| Static interface compatibility | **Not established**; multiple likely compile errors |
 
-## 10. To Support Phase 4
+## 10. To Support Stage 5
 
-- Resolve O-002 (authentication) before production orchestration deployment.
-- Configure escalation policies and targets (currently conceptual only).
-- Implement concrete provider adapters; verify orchestration works with each.
-- Add integration tests with real adapter implementations (beyond MockAdapter).
-- Document escalation policy configuration format.
-- Create `docs/ai/ORCHESTRATION.md` (this file) and ensure `orchestrate_task()`
-  tests cover edge cases (empty prompt, missing contract, capability mismatch).
+- Reconcile imports, re-exports, capability access, history types, error tuples
+  and escalation return types before declaring the module.
+- Resolve D3/O-002 before learner data exists.
+- Configure escalation policies and targets after the workflow compiles.
+- Implement concrete provider adapters and integration tests after O-006.
+- Document the escalation policy configuration format when it exists.

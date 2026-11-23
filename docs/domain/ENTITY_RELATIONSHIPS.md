@@ -1,9 +1,10 @@
 # Quira Entity Relationships
 
-**Status:** Phase 2. Describes the PostgreSQL schema in
-`services/api/migrations/20261030000200_domain_foundation.sql` and the Rust
-entities in `services/api/src/domain`.
-**Last reviewed:** 2026-10-30.
+**Status:** historical Phase 2 relational map. It describes the PostgreSQL schema
+in `services/api/migrations/20261030000200_domain_foundation.sql` and the Rust
+entities in `services/api/src/domain`. Current implementation status, including
+integration and verification, is authoritative in [`README.md`](../../README.md).
+**Last reviewed:** 2026-11-19.
 
 This document is the relational map. Educational meaning is in
 [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md); lifecycle and validation rules are in

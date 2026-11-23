@@ -1,6 +1,9 @@
 # Quira — Development Guide
 
-**Status:** Phase 2 domain foundation. Last reviewed 2026-10-30.
+**Status:** development guide for the current foundation. Last reviewed
+2026-11-19. Current implementation status is authoritative in
+[`README.md`](README.md). Commands in this guide describe intended usage; Stage 0
+did not execute them.
 
 This guide covers local setup, commands and conventions. Architecture is in
 [`ARCHITECTURE.md`](ARCHITECTURE.md); product requirements are in
@@ -11,23 +14,26 @@ This guide covers local setup, commands and conventions. Architecture is in
 
 ## 1. Toolchain
 
-| Tool | Version used | Current environment |
+| Tool | Version recorded in Phase 2 | Current Stage 0 environment |
 | --- | --- | --- |
-| Rust | 1.99.0 | Available |
-| Cargo | 1.99.0 | Available |
-| rustfmt | 1.10.0 | Available |
-| Clippy | 0.1.99 | Available |
-| Node.js | 24.18.0 | Available |
-| npm | 11.20.0 | Available |
+| Rust | 1.99.0 | **Not installed** |
+| Cargo | 1.99.0 | **Not installed** |
+| rustfmt | 1.10.0 | **Not installed** |
+| Clippy | 0.1.99 | **Not installed** |
+| Node.js | 24.18.0 | **Not installed** |
+| npm | 11.20.0 | **Not installed** |
 | Make | 4.3 | Available |
-| Flutter | 3.27+ required | **Not installed** |
-| Dart | 3.6+ required (bundled with Flutter) | **Not installed** |
+| Flutter | 3.27+ declared; lockfile requires 3.44+ | **Not installed** |
+| Dart | 3.6+ declared; lockfile requires 3.13+ | **Not installed** |
 | PostgreSQL | 17 recommended | **Not installed** |
 | Docker / Podman | Any recent | **Not installed** |
 | `sqlite3` CLI | Optional | **Not installed** |
+| Python | 3.13.13 | Available |
+| Git | 2.43.0 | Available |
 
-Do not report Flutter, database or container checks as passed unless the tools
-are actually present. The Phase 2 record lists what was executed.
+Do not report Flutter, database, container, Rust or Node checks as passed unless
+the tools are actually present. The Phase 2 record lists what was reported at the
+time; Stage 0 re-ran none of it.
 
 ---
 
@@ -228,7 +234,9 @@ a reference; do not add production features to it.
 
 ## 6. Flutter
 
-Requires Flutter 3.27+ and the Android SDK.
+The manifest declares Flutter 3.27+ / Dart 3.6+, but `pubspec.lock` currently
+requires Flutter 3.44+ / Dart 3.13+. Align them in Stage 1 before treating this
+as a supported setup. The Android SDK is also required.
 
 ```bash
 cd apps/mobile
@@ -239,17 +247,11 @@ dart format --output=none --set-exit-if-changed lib test
 flutter run --dart-define=QUIRA_API_BASE_URL=http://10.0.2.2:8080/api/v1
 ```
 
-The Android runner has not been generated in this repository because the SDK was
-unavailable. Generate it in a temporary directory and copy only `android/` (from
-the repository root):
-
-```bash
-flutter create --platforms=android --org com.quira --project-name quira_mobile /tmp/quira_runner
-cp -R /tmp/quira_runner/android apps/mobile/android
-```
-
-Review the generated Gradle files before committing. The application ID is
-provisional (`O-009` in [`DECISIONS.md`](DECISIONS.md)).
+The Android runner is included under `apps/mobile/android/`; it does not need to
+be regenerated. It has not been built in Stage 0. The application ID is the
+provisional `com.quira.quira_mobile`, and release builds use debug signing
+(`O-009`/D9 in [`DECISIONS.md`](DECISIONS.md)). Do not ship with that
+configuration.
 
 `10.0.2.2` is the Android emulator's host loopback. A physical device needs the
 host's LAN address or a deployed API. Production builds require an HTTPS URL;
@@ -258,11 +260,11 @@ host's LAN address or a deployed API. Production builds require an HTTPS URL;
 Local database tests use `sqflite_common_ffi`; no emulator is required for them,
 but the host must provide `libsqlite3`.
 
-Phase 2 raises the local schema to version 2. It adds cached curriculum and
-mastery criteria, a response outbox with explicit states and sync cursors. The
-cache is disposable; the outbox is durable. There is no sync engine. The Dart
-schema and tests are authored but **unverified** because the Flutter SDK is
-absent.
+Schema version 2 added cached curriculum and mastery criteria, a response outbox
+with explicit states and sync cursors; schema version 3 adds onboarding
+persistence. The cache is disposable; the outbox is durable. There is no sync
+engine. The Dart schema and tests are authored but **unverified** because the
+Flutter SDK is absent.
 
 ---
 
@@ -323,12 +325,14 @@ weaken targets to make them pass silently.
 
 - Architecture changes update `ARCHITECTURE.md` and add/amend an ADR.
 - Decisions update `DECISIONS.md`; open items stay visibly open.
-- Each phase writes `docs/phases/PHASE_N.md` with actual commands and results.
+- Each completed stage writes an evidence record with actual commands and
+  results; historical phase records remain under `docs/phases/`.
 - Never claim a check ran when it did not.
 
 ### Git
 
-No commits existed when Phase 1 was produced. Suggested message shape:
+The Phase 1 record predates the repository's first commit; the repository now
+has commit history. Suggested message shape:
 `area: imperative summary` (for example `api: add readiness probe`). Keep
 migrations, contract changes and their consumers in one commit.
 
@@ -343,20 +347,21 @@ migrations, contract changes and their consumers in one commit.
 | `rust` | `cargo fmt --check`, `cargo check`, `cargo clippy -D warnings`, `cargo test` |
 | `prototype` | `npm ci`, typecheck, tests, production build |
 | `flutter` | `flutter pub get`, analyze, test, format check |
-| `openapi` | JSON validation of `contracts/openapi/quira.v1.json` |
+| `contracts` | JSON validation of `contracts/openapi/quira.v1.json` |
 
 CI is authored but was **not executed** in this environment. The Flutter job is
 unverified: it may fail on formatting or analysis until the SDK has run against
 these sources. The Android runner is not needed for widget/unit tests, but it is
 required for an installable app. The gated PostgreSQL test needs a service
-container and `TEST_DATABASE_URL`; that CI configuration is not yet added
-(O-008). Database integration and contract-schema checks are Phase 2 work.
+container and `TEST_DATABASE_URL`; that CI configuration, a static UI prototype
+job and dependency/security scanning are not yet added (O-008/D7). They are
+Stage 1 work.
 
 ---
 
-## 10. Definition of done for a phase
+## 10. Definition of done for a stage
 
-A phase is complete only when:
+A stage (or historical phase record) is complete only when:
 
 - Its deliverables are implemented, not only documented.
 - Relevant checks have run and their actual results are recorded.

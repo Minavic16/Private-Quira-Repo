@@ -1,14 +1,15 @@
 # Model Adapters — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). `ModelAdapter` trait and `MockAdapter`
-fully implemented and tested. Provider-specific adapters (DeepSeek, Anthropic,
-Gemini, OpenAI) not yet implemented; only MockAdapter available for deterministic
-CI/testing. Verification gaps: O-002, O-006, O-007 open; no live model calls.
+**Status:** Existing design and implementation spike, intentionally deferred
+(2026-11-19). The `ModelAdapter` trait and `MockAdapter` live in an undeclared
+module and are not compiled or tested. No provider adapter or live model call
+exists. See [`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md)
+Stage 5.
 
 ## 1. Interface
 
 The `ModelAdapter` trait is the common contract that all provider integrations
-must satisfy. It is defined in `services/api/src/ai/adapter.rs` and has 10
+must satisfy. It is defined in `services/api/src/ai/adapter.rs` and has 9
 methods:
 
 | Method | Purpose |
@@ -23,9 +24,9 @@ methods:
 | `is_retryable_error(error)` | Classifies whether a failure suggests retry. Default uses `is_retryable()` on `AdapterErrorKind`. |
 | `request_timeout()` | Optional request timeout. Defaults to 60 seconds. |
 
-## 2. `AdapterCapabilities` (8 boolean flags)
+## 2. `AdapterCapabilities` (5 boolean flags + 2 limits)
 
-| Flag | Meaning |
+| Field | Meaning |
 |---|---|
 | `structured_outputs` | Model supports structured outputs conforming to a JSON schema. |
 | `tool_calling` | Model supports tool/function calling. |
@@ -93,8 +94,9 @@ Methods that matter:
 
 ## 5. Provider Integrations — Not Yet Implemented
 
-No concrete provider adapters exist in this codebase. The following are verified
-from official documentation only (not implemented):
+No concrete provider adapters exist in this codebase. The following candidate
+details were recorded at design time from provider documentation; they were
+**not re-verified in Stage 0 and are not implementation evidence**:
 
 ### 5.1 DeepSeek V4.1-Flash (primary candidate)
 - Model name: `deepseek-flash`
@@ -102,7 +104,7 @@ from official documentation only (not implemented):
 - Context: 1M tokens
 - Pricing: $0.003 (off-peak) / $0.006 (peak) per 1M input tokens; $0.006 / $0.012 per 1M output tokens
 - Capabilities: JSON output, tool calls, Responses API, Anthropic-format compatibility
-- Verified from: DeepSeek official documentation
+- Source cited at design time (not re-checked in Stage 0): DeepSeek documentation
 
 ### 5.2 Anthropic Claude Opus 5.5 (escalation candidate)
 - Model ID: `claude-opus-5-5`
@@ -110,8 +112,8 @@ from official documentation only (not implemented):
 - API pricing: $4 input / $20 output per 1M tokens (standard); $8 / $40 (Fast)
 - Context: 1M tokens
 - Capabilities: structured outputs, tool calling
-- Confirmed available: September 22, 2026
-- Verified from: Anthropic official documentation
+- Reported available at design time: September 22, 2026
+- Source cited at design time (not re-checked in Stage 0): Anthropic documentation
 
 ### 5.3 Gemini 4 Carbon (future candidate)
 - Introductory pricing: $2 input / $10 per 1M tokens (through November 30, 2026, then $4/$20)
@@ -125,7 +127,7 @@ from official documentation only (not implemented):
 - Context: 1,050,000 tokens
 - Max output: 128K
 - Capability: tool calling via Responses API
-- Verified from: OpenAI official documentation.
+- Source cited at design time (not re-checked in Stage 0): OpenAI documentation.
 
 ## 6. Adding a New Provider Adapter
 
@@ -152,19 +154,22 @@ To add a new provider adapter:
 
 ## 7. Verification Status
 
-| Check | Result |
+**No adapter verification was performed in Stage 0.** The adapter module is not
+declared in `services/api/src/ai/mod.rs`.
+
+| Check | Current status |
 |---|---|
-| `cargo check --lib` | Passes (MockAdapter only) |
-| `cargo test --lib` (AI adapter) | All pass (MockAdapter) |
-| Provider-specific adapters | 0 implemented; 4 verified from docs only |
-| Live model calls | 0 (all MockAdapter) |
-| `cargo fmt -- --check` | Passes |
-| `cargo clippy --lib -- -D warnings` | Passes |
+| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
+| MockAdapter tests | Historical claim only; module undeclared |
+| Provider-specific adapters | 0 implemented; no provider verified |
+| Live model calls | 0 |
+| Trait method/capability counts | 9 methods; 5 boolean flags + 2 integer limits |
 
-## 8. To Support Phase 4
+## 8. To Support Stage 5
 
-- Decide O-002 (authentication) before production adapter deployment.
-- Implement concrete provider adapters (DeepSeek, Anthropic, etc.) without
-  changing domain logic.
+- Declare and compile the adapter module after fixing its interface errors.
+- Decide D3/O-002 before learner data exists.
+- Resolve O-006 before any live provider call with learner data.
+- Implement concrete provider adapters without changing domain logic.
 - Verify provider capabilities and pricing from official documentation.
 - Do not fabricate performance results or claim models have been evaluated.

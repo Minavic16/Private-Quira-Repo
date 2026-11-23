@@ -42,7 +42,7 @@ Do not implement the sync engine, conflict resolution or local mastery in Phase 
 **Negative**
 
 - Two schemas and two migration paths must be maintained.
-- The outbox can accumulate conflicts until Phase 5 implements resolution.
+- The outbox can accumulate conflicts until Stage 3/4 implements resolution.
 - The Dart code is unverified in this environment.
 
 **Mitigations**

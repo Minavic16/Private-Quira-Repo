@@ -10,11 +10,14 @@ GLM Academy's Curriculum Dependency Graph is an external, unfinished asset. Quir
 needs prerequisite and curriculum relationships, but it must not fabricate missing
 structure or couple its domain to an unstable storage format.
 
-The Mathematics export was inspected before the Phase 2 schema was frozen. It
-contained 450 entities (103 knowledge components, 99 task models, 162 methods, 82
-items, 3 subjects and 1 misconception), 725 reified claims, 359 evidence records
-and 86 sources. It contained no `CurriculumFramework` or `CurriculumItem` rows
-and therefore no usable topic hierarchy for Quira's model.
+The historical Phase 2 record states that the Mathematics export at
+`examples/math_cdg_v2.json` was inspected before the schema was frozen. That file
+is **absent from the repository and Git history**, so the inspection is not
+reproducible from this checkout. The record reported 450 entities (103 knowledge
+components, 99 task models, 162 methods, 82 items, 3 subjects and 1
+misconception), 725 reified claims, 359 evidence records and 86 sources. It
+reported no `CurriculumFramework` or `CurriculumItem` rows and therefore no
+usable topic hierarchy for Quira's model.
 
 ## Decision
 

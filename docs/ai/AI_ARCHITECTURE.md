@@ -1,8 +1,11 @@
 # AI Architecture — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). Infrastructure complete, tested,
-verified via MockAdapter. Verification gaps: PostgreSQL migration unexecuted,
-Flutter SDK absent, O-002 open, AI model providers unverified in this environment.
+**Status:** Existing design and implementation spike, intentionally deferred
+(2026-11-19). The adapter, experiment and orchestration modules are **not
+integrated** into the Rust build, have not been compiled or tested as a harness,
+and no provider call exists. This document describes design intent, not an
+operational subsystem. See [`README.md`](../../README.md) and
+[`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Overview
 
@@ -16,11 +19,11 @@ The architecture consists of five interconnected capabilities:
 
 | # | Capability | Key Purpose |
 |---|---|---|
-| 1 | AI harness | Versioned experiment definitions, synthetic datasets, run records, 11 evaluation dimensions, comparison reporting. |
-| 2 | Model adapters | Common interface (10 methods) for all model providers; MockAdapter for deterministic CI; capability metadata. |
-| 3 | Agent infrastructure | `AgentRef` struct; responsibility/scope/model assignment; foundation for specialised agents. |
-| 4 | AI orchestration | `orchestrate_task()` end-to-end: contract resolution, capability checks, request building, execution, parsing, validation, escalation, cost/latency recording. |
-| 5 | Model selection & escalation | Task-specific configurable assignments; escalation preserves provenance; policy separate from router. |
+| 1 | AI harness | Design intent: versioned experiment definitions, synthetic datasets, run records, comparison reporting. No experiment store implementation or dataset exists. |
+| 2 | Model adapters | Intended common interface (9 methods) for model providers; `MockAdapter` exists in an undeclared module; no provider adapter. |
+| 3 | Agent infrastructure | `AgentRef` struct in an undeclared module; foundation only. |
+| 4 | AI orchestration | Intended `orchestrate_task()` workflow; the module is undeclared and contains static compile/interface mismatches. |
+| 5 | Model selection & escalation | Design intent only; no routing or escalation path runs. |
 
 ## 2. Core Design Principles
 
@@ -78,13 +81,17 @@ The architecture consists of five interconnected capabilities:
 - `ExperimentStore` trait: store/retrieve definitions and runs without overwrite.
 - `SyntheticCase`: scenario, input, expected_interpretation, expected_diagnosis,
   expected_followup, expected_evidence, difficulty, tags.
-- 11 evaluation dimensions.
+- Design intent for up to 11 evaluation dimensions. `ExperimentEvaluation`
+  currently has six optional text fields: educational correctness, contract
+  adherence, reasoning quality, consistency, operational performance and failure
+  classification. The other comparison dimensions are not represented in code.
 
 ### 3.2 Model Adapters (`services/api/src/ai/adapter.rs`)
-- `ModelAdapter` trait: provider, model, capabilities, build_request, parse_response,
-  execute, estimate_cost, is_retryable_error, request_timeout.
-- `AdapterCapabilities`: structured_outputs, tool_calling, streaming, 
-  max_context_tokens, max_output_tokens, confidence, thinking_trace.
+- `ModelAdapter` trait (9 methods): provider, model, capabilities, build_request,
+  parse_response, execute, estimate_cost, is_retryable_error, request_timeout.
+- `AdapterCapabilities`: five booleans (`structured_outputs`, `tool_calling`,
+  `streaming`, `confidence`, `thinking_trace`) plus two integer limits
+  (`max_context_tokens`, `max_output_tokens`).
 - `AdapterRequest`: prompt + config.
 - `AdapterResponse`: text + usage + finished_at + finish_reason.
 - `MockAdapter`: deterministic, never contacts external provider; used for CI/
@@ -141,45 +148,53 @@ The architecture consists of five interconnected capabilities:
 
 ## 4. Verification Status
 
-| Component | Tests | Status |
-|---|---|---|
-| `cargo fmt -- --check` | — | Passes |
-| `cargo check --lib` | — | Passes |
-| `cargo clippy --lib -- -D warnings` | — | Passes |
-| `cargo test --lib` | 93 passed | All AI module tests pass |
-| AI harness tests | All pass | Experiment definitions, runs, store, synthetic cases |
-| Model adapter tests | All pass | MockAdapter, capability checks, request/response |
-| Orchestration tests | All pass | `orchestrate_task()` workflow, contract resolution, validation |
-| Usage/pricing tests | All pass | `TokenUsage`, `ModelPricing.estimate_usd()` |
-| Time formatting tests | All pass | `now_rfc3339()`, `format_unix_seconds()`, validation |
-| Redaction tests | All pass | `Redactor`, bearer/sk-token redaction, JSON redaction |
+**No AI harness verification was performed in Stage 0.** The Stage 0 environment
+had no Rust toolchain, and the adapter, experiment and orchestration modules are
+not declared in `services/api/src/ai/mod.rs`. Historical claims that the harness
+was compiled or that its tests passed are not reproducible and are withdrawn.
 
-**Unverified items (environmental/gated):**
-- PostgreSQL migration never executed against live server.
+| Claim | Current status |
+| --- | --- |
+| Harness modules compiled | **Not established.** `adapter.rs`, `experiment.rs` and `orchestration.rs` are undeclared. |
+| `cargo test` AI results | **Not run in Stage 0.** No AI harness test result is currently verified. |
+| MockAdapter workflow tests | **Not run.** The orchestration tests are outside the compiled module tree. |
+| Live provider behaviour | **Absent.** No provider adapter exists. |
+
+**Unverified items:**
+- Static inspection found likely compile and interface errors in the orphaned
+  modules, including missing imports, missing re-exports, a nonexistent
+  `AdapterCapabilities::get`, history-type mismatch, unawaited escalation check
+  and a nonexistent `crate::ai::provenance` path.
+- PostgreSQL migration never executed against a live server.
 - Flutter/Dart SDK absent; no Flutter/Dart tests run.
-- Authentication O-002 open; no learner endpoints exposed.
-- AI model providers: all adapter tests use MockProvider only.
+- Authentication O-002/D3 open; no learner endpoints exposed.
+- No experiment store, dataset, prompt set, evaluation report or provider call
+  exists.
 
 ## 5. Known Limitations
 
 1. PostgreSQL migration (`20261030000200_domain_foundation.sql`) has never run
    against a live PostgreSQL server. Constraints, triggers, and views are unverified.
 2. Flutter/Dart SDK absent; Dart code not compiled, analysed, formatted or tested.
-3. Authentication O-002 open; AI harness uses synthetic/anonymised data only.
-4. AI model providers unverified in this environment; all adapter tests use
-   MockProvider. Provider capabilities and pricing verified from official
-   documentation only.
+3. Authentication O-002/D3 open; no AI data path or learner data exists.
+4. No AI model provider has been contacted or verified. `MockAdapter` exists in
+   an undeclared module; provider capabilities and pricing are not verified.
 5. Full evaluation programme deliberately deferred (8 items).
+6. The harness modules are orphaned from the build; none of their code is
+   operational. The spike is preserved for Stage 5 and must not be treated as a
+   working subsystem.
 
-## 6. To Support Phase 4
+## 6. To Support Stage 5 (after the MVP)
 
-- Resolve O-002 (authentication/authorization) — critical blocker.
-- Resolve O-006 (AI provider data handling and retention).
-- Resolve O-007 (deployment platform).
-- Execute PostgreSQL migration against disposable database.
-- Create concrete provider adapters (DeepSeek, Anthropic, Gemini, OpenAI) as
-  needed, without changing domain logic.
-- Create `docs/ai/` package documentation (in progress).
+- Resolve O-002/D3 (authentication/authorization) before learner data exists.
+- Resolve O-006 (AI provider data handling and retention) before any live call.
+- Resolve D10/O-007 (deployment platform) before production operation.
+- Reconcile and declare the orphaned modules; fix their compile and interface
+  errors.
+- Implement the experiment store, datasets, prompts and mock-only evaluation.
+- Execute PostgreSQL migration against a disposable database.
+- Create concrete provider adapters only after O-006, without changing domain
+  logic.
 
 ## 7. References
 
@@ -193,5 +208,5 @@ The architecture consists of five interconnected capabilities:
 - `services/api/src/ai/time.rs` — RFC 3339 formatting.
 - `services/api/src/ai/redact.rs` — secret redaction.
 - `docs/adr/0008-ai-contracts-and-harness.md` — original ADR.
-- `DECISIONS.md` — open decisions O-002 through O-010.
-- `ROADMAP.md` — phase sequence and dependencies.
+- `DECISIONS.md` — decision register; O-002, O-006, O-007 and O-010 remain open.
+- `ROADMAP.md` — Stage 0–6 sequence and dependencies.

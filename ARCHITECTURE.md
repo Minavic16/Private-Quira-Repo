@@ -1,7 +1,10 @@
 # Quira — System Architecture
 
-**Status:** approved direction; Phase 2 domain foundation implemented. Last
-reviewed 2026-10-30. Product requirements are in
+**Status:** approved architecture direction; historical Phase 2 domain foundation
+implemented in source and SQL. This document describes design and intended
+boundaries; it is not proof that the design is integrated or verified. The
+authoritative current status is in [`README.md`](README.md). Last reviewed
+2026-11-19. Product requirements are in
 [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). Decisions and their status are in
 [`DECISIONS.md`](DECISIONS.md). The domain model is documented in
 [`docs/domain/`](docs/domain/).
@@ -86,10 +89,10 @@ quira/
 │   ├── openapi/                 Language-neutral HTTP contracts
 │   └── README.md                Contract categories and versioning rules
 ├── infra/                       Local infrastructure manifests
-├── evals/                       Harness, datasets and reports (Phase 3)
+├── evals/                       Harness, datasets and reports (deferred; Stage 5)
 ├── docs/
 │   ├── adr/                     Architectural Decision Records
-│   ├── phases/                  Phase completion records
+│   ├── phases/                  Historical phase records
 │   └── archive/                 Superseded documents
 ├── PROJECT_CONTEXT.md
 ├── ARCHITECTURE.md
@@ -106,19 +109,19 @@ quira/
 | Directory | Rationale |
 | --- | --- |
 | `apps/mobile` | The production client is a distinct deployable artefact with its own SDK, tests and release cadence. Keeping it under `apps/` prevents backend conventions leaking into Flutter code. |
-| `apps/web-prototype` | Preserves tested learner-state behaviour and visual decisions without pretending the React stack is production. It has its own `package.json` and verification script. |
+| `apps/web-prototype` | Preserves historically tested learner-state behaviour and visual decisions without pretending the React stack is production. It has its own `package.json` and verification script; its checks were not re-run in Stage 0. |
 | `services/api` | One deployable backend. The plural `services/` leaves room for a genuinely independent extraction later, not an invitation to create one now. |
 | `contracts` | Language-neutral source of truth shared by Flutter, Rust, the harness and future clients. Avoids generated DTOs being owned by one runtime. |
 | `evals` | Evaluation datasets, contracts under test, prompts and reports have a different lifecycle and confidentiality profile from production code. Separation keeps them out of the API image while preserving atomic changes in one commit. |
 | `infra` | Local and deployment manifests. No application logic. |
-| `docs` | Architecture, ADRs, phase evidence and archived proposals. Phase records state what was actually verified. |
+| `docs` | Architecture, ADRs, phase evidence and archived proposals. Phase records state what was reported as verified at the time. |
 | Root files | One README, one Makefile, one CI workflow and one ignore file for the repository. |
 
 **No shared Dart package yet.** There is one Flutter consumer. A second consumer
 or a demonstrated reuse boundary should precede extraction.
 
 **No Cargo workspace yet.** `services/api` is a standalone crate. When the
-Phase 3 harness needs the same provider adapters, introduce a Cargo workspace
+Stage 5 AI harness needs the same provider adapters, introduce a Cargo workspace
 with shared library crates rather than duplicating clients. Do not create empty
 crates now.
 
@@ -131,7 +134,7 @@ following logical modules remain the approved boundaries. They live inside the
 single Rust process and communicate through explicit Rust interfaces; only the
 modules marked *implemented* have code today.
 
-| Module | Responsibility | Must not own | Phase 2 |
+| Module | Responsibility | Must not own | Current code (Phase 2 baseline) |
 | --- | --- | --- | --- |
 | Identity and access | Accounts, sessions, tokens, authorization | Learner evidence rules | Not implemented |
 | Learner profiles | Goals, study configuration, preferences, accessibility settings | Assessment scoring | Table only |
@@ -144,10 +147,10 @@ modules marked *implemented* have code today.
 | Adaptive questioning | Selection policy for the next informative question | Content authoring | Deferred |
 | Intervention | Hints, explanations, remediation, sequencing decisions | Direct model calls | Types and lifecycle; no delivery |
 | Mastery and progress | Objective-specific mastery dimensions, retention/transfer records | A single global percentage | Conservative evaluator implemented |
-| AI orchestration | Build permitted context, invoke contracts, validate outputs, persist traces | Educational policy definitions | Deferred |
-| Model adapters | Provider-independent request/response mapping, retries, usage and cost | Learner state | Deferred |
-| Model harness and evaluation | Dataset execution, comparison, quality and failure analysis | Production request path | Deferred |
-| Escalation and routing | Capability-driven routing and escalation records | Unconditional “try a bigger model” | Deferred |
+| AI orchestration | Build permitted context, invoke contracts, validate outputs, persist traces | Educational policy definitions | Design spike only; module not declared |
+| Model adapters | Provider-independent request/response mapping, retries, usage and cost | Learner state | Design spike only; `MockAdapter` only, module not declared |
+| Model harness and evaluation | Dataset execution, comparison, quality and failure analysis | Production request path | Design spike only; no store, datasets or runs |
+| Escalation and routing | Capability-driven routing and escalation records | Unconditional “try a bigger model” | Design intent only; deferred |
 | Offline synchronisation | Change intake, idempotency, conflict detection | AI reasoning while offline | SQLite outbox foundation; no sync engine |
 | Analytics and audit | Operational and audit events with data minimisation | Mastery inference | Audit types and append-only schema |
 
@@ -258,18 +261,19 @@ The OpenAPI description for these endpoints is
 ### SQLite (device)
 
 - `sqflite` owns local persistence on Android.
-- Schema version 2 adds read-through curriculum cache tables, mastery criteria
-  cache, a durable response outbox and sync cursors. The cache is disposable;
-  the outbox is the only place an unsynchronised learner response lives.
+- Schema version 2 added read-through curriculum cache tables, mastery criteria
+  cache, a durable response outbox and sync cursors; schema version 3 adds the
+  onboarding profile and ordered subjects. The cache is disposable; the outbox
+  is the only place an unsynchronised learner response lives.
 - The outbox has explicit states (`pending`, `in_flight`, `synced`, `rejected`,
   `conflict`), retry counters and server response ID. It does not resolve
   conflicts automatically.
-- Learner evidence may be cached for offline explanation in a later phase, but
+- Learner evidence may be cached for offline explanation in a later stage, but
   server-side evidence remains authoritative once synchronised.
 - Deterministic grading may run offline only for validated content and rules.
   AI-dependent interpretation is queued and clearly marked pending.
-- The sync engine that drains the outbox and resolves conflicts belongs to a
-  later phase. The Dart schema and tests are authored but unverified because the
+- The sync engine that drains the outbox and resolves conflicts belongs to
+  Stage 3/4. The Dart schema and tests are authored but unverified because the
   Flutter SDK is absent.
 
 ### Object storage
@@ -282,8 +286,12 @@ database stores object keys and metadata, not permanent public URLs.
 
 ## 7. AI architecture
 
-Nothing in this section is implemented in Phase 2. It defines the boundary that
-prevents later AI work from leaking into transport, persistence or UI code.
+This section defines the intended AI boundary. A partial AI design and
+implementation spike exists in `services/api/src/ai/`, but its adapter,
+experiment and orchestration modules are not declared in `ai/mod.rs`; they are
+not compiled or tested and contain likely compile blockers. No AI call is made
+and no AI output reaches a learner-facing decision. The spike is deferred to
+Stage 5 (D4).
 
 ```text
 application workflow
@@ -327,12 +335,14 @@ request path.
 The CDG is an external, unfinished asset. Quira integrates it behind a
 curriculum-source port rather than importing its storage format everywhere.
 
-Phase 2 inspected the GLM Academy Mathematics export. It contains 450 entities
-(103 knowledge components, 99 task models, 162 methods, 82 items, 3 subjects and
-1 misconception), 725 reified claims, 359 evidence records and 86 sources. It
-does **not** contain `CurriculumFramework` or `CurriculumItem` rows. Quira
-therefore keeps its own curriculum model and does not invent a topic hierarchy
-from the export.
+The historical Phase 2 record states that the GLM Academy Mathematics export at
+`examples/math_cdg_v2.json` was inspected. That file is **absent from the
+repository and Git history**, so the inspection is not reproducible from this
+checkout. The record reported 450 entities (103 knowledge components, 99 task
+models, 162 methods, 82 items, 3 subjects and 1 misconception), 725 reified
+claims, 359 evidence records and 86 sources. It reported no
+`CurriculumFramework` or `CurriculumItem` rows. Quira therefore keeps its own
+curriculum model and does not invent a topic hierarchy from the export.
 
 The boundary exposes:
 
@@ -366,10 +376,11 @@ The mobile app is local-first for study:
    surfaced or resolved by explicit rules, never last-write-wins by default.
 6. AI-dependent outcomes return later and are linked to the original response.
 
-Phase 2 implements steps 1 and 3 as schema foundations: cached curriculum,
-cached mastery criteria, a response outbox and sync cursors. The server remains
-authoritative for evidence and mastery. The sync engine, conflict policy and
-step 6 are deferred; the full policy is recorded in `DECISIONS.md` (D-019,
+The historical Phase 2 work implemented steps 1 and 3 as schema foundations:
+cached curriculum, cached mastery criteria, a response outbox and sync cursors.
+Schema version 3 adds onboarding persistence. The server remains authoritative
+for evidence and mastery. The sync engine, conflict policy and step 6 are
+deferred to Stage 3/4; the full policy is recorded in `DECISIONS.md` (D-019,
 O-003).
 
 ---
@@ -411,15 +422,15 @@ decisions. Do not log full student responses or prompt content by default.
 
 ## 12. Testing strategy
 
-| Level | Current Phase 2 | Planned |
+| Level | Current Phase 2 baseline | Planned |
 | --- | --- | --- |
-| Rust unit | Domain invariants, configuration, migration discovery, router/error/request-ID behaviour, curriculum handlers; 83 tests | Application workflows and AI contracts |
+| Rust unit | Domain invariants, configuration, migration discovery, router/error/request-ID behaviour, curriculum handlers; 83 tests reported in the Phase 2 record, not re-executed in Stage 0 | Application workflows and AI contracts |
 | Rust integration | Seven educational edge cases (9 tests), 6 static contract/migration/OpenAPI tests, 1 gated PostgreSQL test | Live repository and workflow integration in CI |
 | Contract | OpenAPI 0.2.0 and static migration surface checks | JSON Schema validation and consumer/provider checks |
-| Flutter unit/widget | Schema v2 cache/outbox tests authored | Session, sync, accessibility and offline conflict tests |
-| Prototype | 40 unit tests, 52 UI steps, 30 screenshots | Keep as reference; do not extend indefinitely |
-| AI evaluation | None | Datasets, repeated runs, quality/cost/latency reports |
-| End-to-end | None | Phase 4 vertical slice, Phase 5 device flows |
+| Flutter unit/widget | Schema v3 cache/outbox/onboarding tests authored; never executed in this environment | Session, sync, accessibility and offline conflict tests |
+| Prototype | React reference: 40 unit tests, 52 UI steps, 30 screenshots reported. Static UI reference: 32 checks reported. Neither re-run in Stage 0. | Keep as references; do not extend indefinitely |
+| AI evaluation | None; AI harness is an undeclared design spike | Stage 5 mock-only datasets, runs and comparison reports |
+| End-to-end | None | Stage 3 vertical slice, Stage 4 device flows |
 
 Compilation and static analysis are necessary but not sufficient. A phase record
 must state which checks actually ran and which did not.
@@ -449,8 +460,9 @@ executed here. Deployment steps and the pre-production checklist are in
 
 ## 14. Implications for the future interactive classroom
 
-Phase 7 will add persistent lesson sessions, diagrams, mathematical rendering,
-real-time interaction and teacher-like state. To keep that evolution possible:
+A future interactive classroom stage, beyond the current Stage 0–6 MVP sequence,
+will add persistent lesson sessions, diagrams, mathematical rendering, real-time
+interaction and teacher-like state. To keep that evolution possible:
 
 - Lesson sessions must reference the same objectives, evidence and interventions
   as independent study.
@@ -469,16 +481,16 @@ No real-time infrastructure is introduced in Phase 2.
 
 ## 15. Implemented versus planned
 
-| Capability | Phase 2 reality |
+| Capability | Current baseline |
 | --- | --- |
 | Monorepo | Implemented |
-| Flutter app | Skeleton plus SQLite schema v2 offline foundation; not compiled or tested here |
-| Rust API | Implemented: config, TLS pool, migrations, health/meta, curriculum reads, errors, logs, graceful shutdown |
-| PostgreSQL schema | 29 domain tables plus two views; authored, never executed locally |
-| Auth | Not implemented; learner endpoints deliberately absent |
+| Flutter app | Local UI foundation plus SQLite schema v3; no backend client; not compiled or tested here |
+| Rust API | Implemented in source: config, TLS pool, migrations, health/meta, curriculum reads, errors, logs, graceful shutdown; not built or run in Stage 0 |
+| PostgreSQL schema | 29 domain tables plus two views; authored, never executed here |
+| Auth | Not implemented; learner endpoints deliberately absent; D3/O-002 open |
 | Learning domain | Types, invariants and schema implemented; no workflows |
 | Evidence and mastery | Conservative types and evaluator; no learner API |
-| AI adapters / orchestration / harness | Not implemented; provenance and contract types only |
+| AI adapters / orchestration / harness | Design and implementation spike only; modules not declared; not compiled or tested; deferred to Stage 5 |
 | Offline sync | Local cache/outbox schema only; no sync engine |
 | CI | Authored; not executed locally |
 | Deployment | Documented direction; no manifests beyond local compose |

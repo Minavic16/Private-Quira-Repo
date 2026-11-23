@@ -1,8 +1,9 @@
 # Evaluation Methodology — Quira
 
-**Status:** Phase 3 implemented (2026-11-01). 11 evaluation dimensions defined and
-testable via MockAdapter. Full educational evaluation deliberately deferred
-(8 items). Ordinary engineering tests remain mandatory.
+**Status:** Design methodology for the deferred AI harness (2026-11-19). No
+evaluation has been executed. Eleven dimensions are design intent;
+`ExperimentEvaluation` currently represents six optional text fields. See
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Overview
 
@@ -16,9 +17,14 @@ All evaluation is anchored to versioned contracts and provenance. An AI-generate
 output that passes structural validation may still be educationally incorrect; 
 this distinction is fundamental.
 
-## 2. 11 Evaluation Dimensions
+## 2. Evaluation Dimensions — design intent
 
-Every `ExperimentRun` evaluation may include assessments across these 11 dimensions:
+Eleven evaluation dimensions are described as design intent. The implemented
+`ExperimentEvaluation` type currently has six optional text fields; the
+comparison and regression dimensions are not represented in code.
+
+Every `ExperimentRun` evaluation was intended to include assessments across these
+11 dimensions:
 
 ### 2.1 Educational Correctness
 - **Question:** Is the AI output factually/educationally correct for the given context?
@@ -224,14 +230,15 @@ The harness does **not**:
 
 ### 5.2 What the Harness Supports
 
-The harness supports:
+The methodology is intended to support:
 - Deterministic checks (contract adherence, operational performance) for every run.
 - Substantive educational assessment as a separately identified process with 
   known limitations.
 - Provenance tracking so consumers know the origin and validation status of 
   every AI output.
 - Comparison reporting from stored run records.
-- 11 evaluation dimensions (both deterministic and substantive).
+- Eleven evaluation dimensions (design intent; six fields are represented in
+  code).
 - Regression testing against baselines.
 
 ### 5.3 Deferred Evaluation Items
@@ -253,26 +260,26 @@ validation, retries, errors, configuration, persistence) remain mandatory.
 
 ## 6. Verification Status
 
-| Check | Result |
+**No evaluation was executed in Stage 0.** This is a methodology document for a
+deferred subsystem, not a report of results.
+
+| Check | Current status |
 |---|---|
-| `cargo check --lib` | Passes |
-| `cargo test --lib` (evaluation) | All AI module tests pass |
-| `cargo fmt -- --check` | Passes |
-| `cargo clippy --lib -- -D warnings` | Passes |
-| 11 evaluation dimensions defined | Yes, documented; testable via MockAdapter |
+| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
+| Evaluation implementation | **Undeclared module**; not compiled |
+| 11 evaluation dimensions | Design intent only; `ExperimentEvaluation` has six optional fields |
 | Full educational evaluation | 0 (deliberately deferred; 8 items) |
 | AI-based evaluation as sole judge | 0 (explicitly prohibited) |
-| Live model calls | 0 (all MockAdapter) |
+| Live model calls | 0 (no provider adapter) |
 
-## 7. To Support Phase 4
+## 7. To Support Stage 5
 
-- Create `docs/ai/DATASET_DESIGN.md` with synthetic case library.
-- Ordinary engineering tests remain mandatory (adapter behaviour, orchestration, 
-  validation, retries, errors, configuration, persistence).
+- Define datasets and the experiment store before running any experiment.
+- Ordinary engineering tests remain mandatory after the modules are declared.
 - Do not fabricate performance results or claim models have been evaluated.
-- Document the 8 deferred items and the conditions under which they may be 
+- Document the 8 deferred items and the conditions under which they may be
   resumed.
 - Design human-review processes for substantive educational assessment.
-- Ensure every AI-influenced educational record carries `Provenance` with 
+- Ensure every AI-influenced educational record carries `Provenance` with
   `OriginKind` and `ValidationStatus`.
 - Create comparison report generation from stored `ExperimentRun` records.

@@ -1,7 +1,8 @@
 # Quira — Decisions
 
 **Status:** authoritative register of approved, provisional and unresolved
-decisions. Last reviewed 2026-10-30.
+decisions. Last reviewed 2026-11-19. Current implementation status is in
+[`README.md`](README.md); sequence is in [`ROADMAP.md`](ROADMAP.md).
 
 A decision is not approved merely because it appears in code. Each entry states
 its status and evidence. Changes require an ADR amendment or a new ADR, not a
@@ -86,7 +87,7 @@ TLS and explicit SQL without a compile-time database requirement. This is an
 engineering decision driven by build feasibility and operational simplicity, not
 a claim that SQLx is unsuitable in general.
 
-**Consequences:** No compile-time query verification. Phase 2 must add repository
+**Consequences:** No compile-time query verification. Stage 1 must add repository
 integration tests against a real PostgreSQL instance. SQL must remain explicit
 and parameterised.
 
@@ -117,7 +118,7 @@ supports client behaviour without parsing prose.
 
 **Consequences:** Breaking changes require a new major path. Contracts are
 language-neutral and documented in `contracts/openapi`. A future streaming
-channel (Phase 7) will sit beside REST, not replace it.
+channel (a future real-time teaching stage) will sit beside REST, not replace it.
 
 **ADR:** [0006](docs/adr/0006-rest-json-api-conventions.md)
 
@@ -146,8 +147,8 @@ system must be able to compare models and routing configurations and to reject
 unsupported conclusions.
 
 **Consequences:** No provider SDK types outside adapters. No learner-visible AI
-decision without a contract version and trace. Phase 3 must produce evaluation
-evidence before production use.
+decision without a contract version and trace. The deferred harness (Stage 5)
+must produce evaluation evidence before production use.
 
 **ADR:** [0008](docs/adr/0008-ai-contracts-and-harness.md)
 
@@ -161,10 +162,10 @@ learner data, is public.
 **Rationale:** Shipping an unprotected learner endpoint, even a stub, creates a
 security and privacy precedent that is hard to unwind.
 
-**Consequences:** Phase 2 must decide the auth mechanism before the first learner
-endpoint. CORS and rate limiting are not configured because there is no browser
-client for the API yet; this must be revisited. Authentication remains open
-(O-002); Phase 2 therefore added no learner endpoints.
+**Consequences:** The authentication mechanism must be decided before the first
+learner endpoint. CORS and rate limiting are not configured because there is no
+browser client for the API yet; this must be revisited. Authentication remains
+open (O-002/D3); Phase 2 therefore added no learner endpoints.
 
 ### D-011 — Temporary text wordmark
 
@@ -250,12 +251,15 @@ justifies it.
 
 **Decision:** Keep Quira's own curriculum model and record external CDG
 references with source provenance and `verified`/`inferred`/`unverified` status.
-The inspected Mathematics export is referenced, not copied wholesale. No topic
-hierarchy is fabricated from absent `CurriculumFramework`/`CurriculumItem` rows.
+The Mathematics export described in the Phase 2 record is referenced, not copied
+wholesale. No topic hierarchy is fabricated from absent
+`CurriculumFramework`/`CurriculumItem` rows. The named file
+`examples/math_cdg_v2.json` is absent from the repository and Git history, so the
+historical inspection claim is not reproducible.
 
-**Rationale:** The GLM Academy export is real but incomplete for Quira's needs.
-Importing its storage format would couple Quira to an unfinished external shape;
-inventing missing rows would create false curriculum claims.
+**Rationale:** The GLM Academy export was reported to be real but incomplete for
+Quira's needs. Importing its storage format would couple Quira to an unfinished
+external shape; inventing missing rows would create false curriculum claims.
 
 **Consequences:** Each external reference has exactly one local target and a
 confidence value when verified. Biology CDG work remains blocked pending explicit
@@ -293,10 +297,30 @@ to validate the local shape before building synchronisation.
 
 **Consequences:** Cached curriculum uses local cascades because it is disposable.
 The outbox is not automatically reconciled; conflicts must be explicit. The sync
-engine and conflict algorithm are deferred. The Dart schema is authored but
+engine and conflict algorithm are deferred. Schema version 3 adds onboarding
+persistence; this does not change the decision. The Dart schema is authored but
 unverified because the Flutter SDK is absent.
 
 **ADR:** [0013](docs/adr/0013-sqlite-offline-foundation.md)
+
+### Stage 0 remediation approvals — 2026-11-18
+
+These approvals establish the remediation baseline. They are not evidence that
+the related implementation work exists.
+
+| Approval | Decision | Status |
+| --- | --- | --- |
+| D1 | Accept the audit reconciliation and use it to correct documentation, subject to repository verification | Approved |
+| D2 | Adopt an MVP-first direction: the production MVP is a working learner-facing product, with acceptance criteria recorded, not assumed achieved | Approved |
+| D4 | Preserve the existing AI harness as a design/implementation spike; do not integrate, delete, rewrite or complete it during Stage 0 | Approved |
+| D5 | Database hardening is a prerequisite for learner write APIs | Approved |
+| D7 | Establish a reproducible CI and PostgreSQL verification baseline in the roadmap | Approved |
+| D8 | Adopt the corrected Stage 0–6 sequence with explicit exit conditions | Approved |
+
+The following remain open and must not be treated as resolved: D3
+(authentication architecture/provider), D6 (curriculum source, licensing and
+seed/import strategy), D9 (Android application ID and release signing) and D10
+(deployment platform).
 
 ---
 
@@ -316,7 +340,7 @@ documentation. Do not invent capabilities or assume an old version still exists.
 
 ### P-002 — Harness implemented in Rust first
 
-**Direction:** Build the Phase 3 harness in Rust, reusing adapter interfaces via
+**Direction:** Build the Stage 5 harness in Rust, reusing adapter interfaces via
 a Cargo workspace. Introduce Python only for a specialised ML workload that Rust
 cannot reasonably serve.
 
@@ -338,13 +362,17 @@ object storage is available.
 ### P-004 — Cargo workspace introduced with the harness
 
 **Direction:** Keep `services/api` standalone in Phase 1. Introduce a workspace
-when shared adapter/contract code has a second real consumer (Phase 3).
+when shared adapter/contract code has a second real consumer (Stage 5).
 
 **Reason:** Avoid empty crates and premature abstraction now.
 
 ---
 
-## Open
+## Open and historical items
+
+Each item states its own status. O-001, O-004 and O-005 were resolved in Phase 2;
+O-003, O-008 and O-009 are only partially addressed; O-002, O-006, O-007 and
+O-010 remain open.
 
 ### O-001 — Server ID strategy
 
@@ -359,14 +387,19 @@ decision on which is primary for the Nigerian market. Evaluate a managed identit
 provider before building password storage. Roles: learner, content author,
 reviewer, administrator.
 
-**Decide in:** Phase 2. Blocks any learner endpoint.
+**Status:** **Open** (D3). ADR
+[0015](docs/adr/0015-jwt-authentication.md) contains a JWT proposal but is not an
+approved decision and does not resolve this item. No authentication provider,
+protocol, token format or identity model has been selected.
+
+**Decide in:** Stage 2 (approval D3). Blocks any learner endpoint.
 
 ### O-003 — Offline identity and sync conflict policy
 
 **Partially resolved in Phase 2.** D-014/D-019 fix client idempotency keys and the
 local outbox shape. The device records responses locally; the server remains
 authoritative for evidence. The conflict-resolution algorithm and sync engine
-remain open for Phase 5.
+remain open for Stage 3/4.
 
 **Recommendation:** Local-first append-only response records with client
 idempotency keys. Server validates and assigns canonical evidence IDs. Conflicts
@@ -378,7 +411,7 @@ wins.
 **Representation resolved in Phase 2 by D-015/D-016.** Categorical evidence,
 explicit uncertainty and a conservative objective/dimension evaluator are
 implemented. Numerical knowledge tracing, decay and per-context mastery policy
-remain deferred to Phase 6 and require evaluation evidence.
+remain deferred until after the production MVP and require evaluation evidence.
 
 **Recommendation:** Start with categorical evidence and explicit uncertainty, not
 a numerical knowledge-tracing model. Define per-objective evidence requirements
@@ -387,10 +420,12 @@ numerical models only after evaluation shows they improve decisions.
 
 ### O-005 — CDG integration format and provenance
 
-**Resolved in Phase 2 by D-017.** The real export was inspected, Quira keeps its
-own curriculum model and external references carry source provenance and
-verified/inferred/unverified status. Biology work remains blocked pending
-authorization.
+**Resolved in Phase 2 by D-017.** Quira keeps its own curriculum model and
+external references carry source provenance and verified/inferred/unverified
+status. The referenced `examples/math_cdg_v2.json` file is absent from the
+repository and Git history, so the historical inspection claim is not
+reproducible; the decision itself remains in force. Biology work remains blocked
+pending authorization.
 
 ### O-006 — AI provider data handling and retention
 
@@ -399,15 +434,18 @@ where possible, document provider retention/training terms, and set a Quira
 retention period for traces. Require explicit consent before using learner work
 for evaluation datasets.
 
-**Decide in:** Before Phase 3 sends any real learner data.
+**Status:** **Open.**
+
+**Decide in:** Before Stage 5 or any live provider call sends real learner data.
 
 ### O-007 — Deployment platform
 
 **Recommendation:** A small container platform or managed VM with managed
 PostgreSQL, object storage and secret management. Do not introduce Kubernetes.
 
-**Decide in:** Before Phase 8, ideally before the first staging deployment in
-Phase 4/5.
+**Status:** **Open** (D10).
+
+**Decide in:** Before Stage 6, and before the first staging deployment.
 
 ### O-008 — CI database integration approach
 
@@ -416,21 +454,28 @@ migration/OpenAPI contract tests exist. CI has not been executed and no CI servi
 container is configured, so this remains open.
 
 **Recommendation:** GitHub Actions service container for PostgreSQL plus a
-dedicated test database. Add integration tests in Phase 2, not just unit tests.
+dedicated test database. Add integration tests and required PostgreSQL checks in
+Stage 1 (D7), not just unit tests.
 
 ### O-009 — Flutter platform scaffolding and application ID
 
-**Recommendation:** `com.quira.app` (or the approved organisation domain),
-Android-first, generated on a Flutter-capable machine and reviewed before commit.
+**Partially addressed.** The Android runner is committed, but the application ID
+is the placeholder `com.quira.quira_mobile` and release builds use debug signing.
+No release identity or signing configuration has been approved.
 
-**Decide in:** Before the first Android build/install.
+**Recommendation:** `com.quira.app` (or the approved organisation domain), with a
+reviewed release-signing process before a release candidate.
+
+**Decide in:** Stage 2 (D9), before the Stage 4 release candidate.
 
 ### O-010 — Content licensing and official alignment
 
 **Recommendation:** Keep sample content clearly labelled. Do not claim JAMB or
 WAEC alignment until source provenance and permission are documented.
 
-**Decide in:** Before any production content import.
+**Status:** **Open** (D6).
+
+**Decide in:** Stage 2 (D6), before any Stage 3 seed or production content import.
 
 ---
 
@@ -473,3 +518,4 @@ Rejected. The prototype remains a tested reference; Flutter is production
 | [0012](docs/adr/0012-read-only-curriculum-api.md) | Read-only curriculum API | Accepted |
 | [0013](docs/adr/0013-sqlite-offline-foundation.md) | SQLite offline foundation | Accepted |
 | [0014](docs/adr/0014-uuidv7-and-idempotency.md) | UUIDv7 and idempotency | Accepted |
+| [0015](docs/adr/0015-jwt-authentication.md) | JWT-based authentication (proposal) | Proposed — not approved; does not resolve O-002 |

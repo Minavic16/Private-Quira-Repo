@@ -1,10 +1,18 @@
 # Phase 2 — Domain Contracts and Core Data Model
 
+> **Historical record.** This document records Phase 2 as reported on
+> 2026-10-31, under the former phase numbering. It predates the Stage 0 truth
+> reset and is retained as evidence, not as the current roadmap. Current status
+> is in [`README.md`](../../README.md); sequencing is in
+> [`ROADMAP.md`](../../ROADMAP.md) Stage 0–6. Execution claims below were not
+> re-run in Stage 0, and statements about future phases are superseded.
+
 **Date:** 2026-10-31
-**Status:** Implemented within the limits stated below. Rust checks and tests pass;
-the PostgreSQL migration and Flutter/Dart code have **not** been executed in this
-environment.
-**Approval:** Phase 3 has not started and requires explicit approval.
+**Status:** Reported implemented within the limits stated below. Rust checks and
+tests were reported at the time; the PostgreSQL migration and Flutter/Dart code
+were **not** executed in this environment.
+**Approval:** No later stage started. The former “Phase 3” AI plan is superseded
+by the Stage 0–6 roadmap; AI work is deferred to Stage 5.
 
 ---
 
@@ -31,16 +39,18 @@ full offline sync engine.
 ## 2. What was inspected
 
 - The Phase 1 Rust, Flutter, prototype, contract and infrastructure baseline.
-- The real GLM Academy CDG Mathematics export at
-  `examples/math_cdg_v2.json` and its contract documentation.
-- The export contains 450 entities: 103 knowledge components, 99 task models,
-  162 methods, 82 items, 3 subjects and 1 misconception. It also contains 725
-  reified claims, 359 evidence records and 86 sources.
+- The GLM Academy CDG Mathematics export. The Phase 2 record names
+  `examples/math_cdg_v2.json`, but that file is **absent from the repository and
+  Git history**, so this inspection cannot be reproduced from the current
+  checkout. The counts below are the historical report.
+- The export was reported to contain 450 entities: 103 knowledge components, 99
+  task models, 162 methods, 82 items, 3 subjects and 1 misconception. It also
+  contained 725 reified claims, 359 evidence records and 86 sources.
 - It contains **no** `CurriculumFramework` or `CurriculumItem` rows. A topic
   hierarchy therefore cannot be derived from the export without fabricating it.
 - Biology CDG assets were not started or modified.
-- Toolchain: Rust 1.99, Cargo, rustfmt and Clippy available; Flutter, Dart,
-  PostgreSQL, `psql`, Docker/Podman and `sqlite3` CLI absent.
+- Toolchain at the time: Rust 1.99, Cargo, rustfmt and Clippy available; Flutter,
+  Dart, PostgreSQL, `psql`, Docker/Podman and `sqlite3` CLI absent.
 
 ---
 
@@ -197,9 +207,9 @@ services/api/tests/postgres_contract.rs
 
 ## 5. Verification
 
-### 5.1 Executed and passed
+### 5.1 Reported executed and passed
 
-| Check | Command | Actual result |
+| Check | Command | Reported result |
 | --- | --- | --- |
 | Rust formatting | `cargo fmt --all -- --check` | Passed |
 | Rust compilation | `cargo check --all-targets` | Passed |
@@ -221,7 +231,7 @@ handling used by the context edge case and the question-revision invariant.
 
 ### 5.2 The seven educational edge cases
 
-All seven are covered by nine tests in
+The Phase 2 record reports all seven covered by nine tests in
 `services/api/tests/educational_edge_cases.rs`:
 
 | Edge case | Test evidence |
@@ -282,9 +292,10 @@ constraints execute, because the database has not run.
    but no application workflow writes them.
 4. **No lesson, learning-resource or persisted study-goal aggregate.** These were
    not represented by weak placeholders. They are named deferrals.
-5. **No CDG importer.** The real export was inspected and referenced through the
-   external-reference boundary, but no bulk import was written and no topic
-   hierarchy was fabricated. Biology remains on hold.
+5. **No CDG importer.** The Phase 2 record states that the export was inspected
+   and referenced through the external-reference boundary, but no bulk import was
+   written and no topic hierarchy was fabricated. The named file is absent from
+   the repository and Git history. Biology remains on hold.
 6. **No full offline sync engine.** SQLite schema v2 provides the cache, outbox
    and cursors only.
 7. **No AI orchestration, provider adapter, prompt execution, trace store or
@@ -325,7 +336,7 @@ ADRs 0009–0014 record the context, alternatives and consequences.
 | O-006 | Open | AI data handling, redaction and retention not decided; no AI calls exist |
 | O-007 | Open | Deployment platform not chosen |
 | O-008 | Open | CI PostgreSQL service container not configured |
-| O-009 | Open | Flutter application ID/runner not generated or reviewed |
+| O-009 | Open | Android runner exists in the current repository; application ID and release signing remain unresolved |
 | O-010 | Open | Content licensing and official exam alignment not claimed |
 
 Deferred beyond Phase 2: AI harness/orchestration, adaptive item selection,
@@ -353,7 +364,8 @@ analytics, classroom features and production deployment manifests.
 - There is no sync engine, conflict policy or server-client reconciliation.
 - Production database TLS is a deployment requirement; `sslmode` is not enforced
   by configuration validation.
-- The repository still has no commits; all files are untracked on `main`.
+- The repository had no commits when this record was written; it now has commit
+  history, so the original statement is retained only as historical context.
 - Disk headroom remains limited; dependency additions must be deliberate.
 
 ---
@@ -362,24 +374,30 @@ analytics, classroom features and production deployment manifests.
 
 | Criterion | Status |
 | --- | --- |
-| Response, objective and evidence can be represented | Met in domain types and PostgreSQL schema; no HTTP retrieval path |
-| Contracts validate deterministically and reject prohibited shapes | Met in Rust constructors, domain tests and static SQL/OpenAPI tests |
+| Response, objective and evidence can be represented | Reported met in domain types and PostgreSQL schema; no HTTP retrieval path |
+| Contracts validate deterministically and reject prohibited shapes | Reported met in Rust constructors, domain tests and static SQL/OpenAPI tests |
 | Migrations apply cleanly from an empty database and from Phase 1 schema | **Unverified** — no PostgreSQL |
 | Flutter and API DTOs checked against the same contract | **Not met** — no learner DTOs or generated contract check; Flutter unrun |
 | Decisions cover identity, auth, idempotency and sync rules | Identity/idempotency/sync direction recorded; **authentication remains open** |
 | Historical records and supersession preserved | Implemented in domain and schema; live trigger behaviour unverified |
-| Mastery cannot be awarded from insufficient evidence | Implemented and tested at domain level; no learner API |
-| Seven educational edge cases covered | Met by nine passing domain tests |
+| Mastery cannot be awarded from insufficient evidence | Reported implemented and tested at domain level; no learner API |
+| Seven educational edge cases covered | Reported met by nine domain tests |
 
-Phase 2 is therefore **implemented but not fully verified**. The unverified items
-are environmental or require an authentication decision; they are not hidden.
+Phase 2 is therefore **reported implemented but not fully verified**. The
+unverified items are environmental or require an authentication decision; they
+are not hidden.
 
 ---
 
-## 11. Recommended next phase
+## 11. Recommended next phase (historical; superseded)
 
-Proceed to **Phase 3 — AI harness and orchestration** only after approval and,
-preferably, after running the blocked verification in a capable environment:
+The recommendation below was written before the Stage 0 reset. It is retained as
+historical context; the current sequence is Stage 0–6, with AI deferred to Stage
+5. The verification items remain valid prerequisites and are scheduled in Stage
+1.
+
+Proceed to the next implementation work only after approval and, preferably,
+after running the blocked verification in a capable environment:
 
 1. Apply both migrations to an empty disposable PostgreSQL database and run the
    gated repository/constraint test.
@@ -390,13 +408,14 @@ preferably, after running the blocked verification in a capable environment:
 5. Add a minimal curriculum seed/import path with real provenance if the next
    phase needs curriculum data.
 
-Phase 3 must not introduce provider-specific types into the domain, bypass
-provenance/validation, treat structurally valid AI output as a confirmed
+AI work (Stage 5) must not introduce provider-specific types into the domain,
+bypass provenance/validation, treat structurally valid AI output as a confirmed
 educational conclusion, or expose learner data before authentication is approved.
 
 ---
 
 ## 12. Approval gate
 
-Phase 2 is reported. Phase 3 has not started. Awaiting approval and any
-corrections to the domain model, schema, contracts, decisions or scope above.
+Phase 2 is reported. No later implementation stage started. This historical
+record is retained for evidence; current status and sequencing are in
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md).
