@@ -8,8 +8,8 @@ percentage.
 ## Current status — authoritative
 
 **Status as of 2026-11-27. Baseline commit
-`e1bf338d8dfb5e862a9ec206657f7ea303febbf1`, plus the Stage 1 engineering commit
-made on 2026-11-27.** This section is the single authoritative statement of
+`e1bf338d8dfb5e862a9ec206657f7ea303febbf1`, plus the Stage 1 engineering
+changes committed on 2026-11-27.** This section is the single authoritative statement of
 Quira's current implementation status. The [roadmap](ROADMAP.md) owns the
 development sequence, [decisions](DECISIONS.md) own decision status, and
 [architecture](ARCHITECTURE.md) owns the design. If another document disagrees
@@ -25,8 +25,8 @@ PostgreSQL database on 2026-11-27; the exact commands and outputs were not
 captured in this repository. Quira is **not an MVP**, not a deployable learner
 product, and not an operating AI system.
 
-The implementation changes that produced this status are committed in the
-Stage 1 engineering commit dated 2026-11-27. The Stage 0 baseline
+The implementation changes that produced this status are committed on
+2026-11-27. The Stage 0 baseline
 `e1bf338 docs: complete Stage 0 truth reset` is unchanged. No push occurred.
 
 ### Status vocabulary
