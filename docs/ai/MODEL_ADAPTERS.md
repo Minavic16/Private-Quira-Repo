@@ -1,10 +1,10 @@
 # Model Adapters — Quira
 
 **Status:** Existing design and implementation spike, intentionally deferred
-(2026-11-19). The `ModelAdapter` trait and `MockAdapter` live in an undeclared
-module and are not compiled or tested. No provider adapter or live model call
-exists. See [`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md)
-Stage 5.
+(2026-11-19; build reconciliation 2026-11-24). The `ModelAdapter` trait and
+`MockAdapter` are declared in the Rust build and pass mock-only tests. No
+provider adapter, live model call or HTTP integration exists. See
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Interface
 
@@ -19,7 +19,7 @@ methods:
 | `capabilities()` | Returns `AdapterCapabilities` — boolean flags describing what this model supports. |
 | `build_request(prompt, history, temperature, max_tokens)` | Constructs a chat-completion request for the provider's format. |
 | `parse_response(raw)` | Parses the provider's raw response into `AdapterResponse` (text + usage). Also translates provider errors into quiet `AiError`/`AdapterError`. |
-| `execute(request)` | Executes the request against the provider. Default implementation uses reqwest; adapters may override for custom transport. |
+| `execute(request)` | Executes the request against the provider. Each adapter supplies its own transport; the trait has no HTTP client dependency. |
 | `estimate_cost(usage)` | Returns estimated cost in USD for given token usage, based on adapter's configured pricing. Returns `None` if unknown. |
 | `is_retryable_error(error)` | Classifies whether a failure suggests retry. Default uses `is_retryable()` on `AdapterErrorKind`. |
 | `request_timeout()` | Optional request timeout. Defaults to 60 seconds. |
@@ -154,20 +154,20 @@ To add a new provider adapter:
 
 ## 7. Verification Status
 
-**No adapter verification was performed in Stage 0.** The adapter module is not
-declared in `services/api/src/ai/mod.rs`.
+The adapter module was declared and compiled on 2026-11-24. `cargo check --locked
+--all-targets` and `cargo test --locked` passed; `MockAdapter` tests are
+mock-only and make no network call.
 
 | Check | Current status |
 |---|---|
-| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
-| MockAdapter tests | Historical claim only; module undeclared |
+| `cargo check` / `cargo test` | **Passed** with Rust 1.100.0 |
+| MockAdapter tests | **Passed** as part of the library suite |
 | Provider-specific adapters | 0 implemented; no provider verified |
 | Live model calls | 0 |
 | Trait method/capability counts | 9 methods; 5 boolean flags + 2 integer limits |
 
 ## 8. To Support Stage 5
 
-- Declare and compile the adapter module after fixing its interface errors.
 - Decide D3/O-002 before learner data exists.
 - Resolve O-006 before any live provider call with learner data.
 - Implement concrete provider adapters without changing domain logic.

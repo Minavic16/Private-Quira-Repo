@@ -5,7 +5,7 @@ session, response and interpretation structures. No item selection, adaptive
 assessment or deterministic grading engine is implemented. Current implementation
 status, including integration and verification, is authoritative in
 [`README.md`](../../README.md).
-**Last reviewed:** 2026-11-19.
+**Last reviewed:** 2026-11-27.
 
 Assessment exists to produce evidence for a learning objective, not to rank
 learners or generate a score. Every question must be traceable to an objective,
@@ -315,12 +315,12 @@ later-stage contracts and evaluation; AI is deferred to Stage 5.
 
 | Capability | Status |
 | --- | --- |
-| Question/version/criteria/answer types | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Question lifecycle including revision | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Session and assessment-session types | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Response lifecycle and idempotency key | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Response interpretation type | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| PostgreSQL tables and constraints | Authored; not executed here |
+| Question/version/criteria/answer types | Implemented; library tests passed 2026-11-24 |
+| Question lifecycle including revision | Implemented; library and edge-case tests passed 2026-11-24 |
+| Session and assessment-session types | Implemented; library and edge-case tests passed 2026-11-24 |
+| Response lifecycle and idempotency key | Implemented; library and edge-case tests passed 2026-11-24 |
+| Response interpretation type | Implemented; library and edge-case tests passed 2026-11-24 |
+| PostgreSQL tables and constraints | PGlite execution passed; native PostgreSQL execution pending |
 | Learner/assessment HTTP endpoints | Not implemented; authentication blocked |
 | Deterministic grading | Not implemented |
 | AI interpretation | Not implemented |

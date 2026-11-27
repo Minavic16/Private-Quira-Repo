@@ -10,9 +10,10 @@ visual reference. The production app matches its warm paper canvas, brown
 
 ## Current state — local UI foundation
 
-**Not backend-integrated and not verified in Stage 0.** The Flutter/Dart SDK was
-absent, so no analyzer or test result is currently reproducible. Current project
-status is authoritative in [`README.md`](../../README.md).
+**Not backend-integrated and not verified.** The Flutter/Dart SDK and Android SDK
+are absent, so no analyzer, test or build result is currently reproducible. The
+constraints were aligned to Flutter 3.44+ / Dart 3.13+ on 2026-11-24. Current
+project status is authoritative in [`README.md`](../../README.md).
 
 - **Design system.** Tokens live in `lib/core/design/quira_tokens.dart`
   (colour, spacing, radius, elevation, motion, type) and are applied by the
@@ -47,8 +48,8 @@ status is authoritative in [`README.md`](../../README.md).
   rather than skipping setup.
 - Tests are authored for the rules, controller/repository lifecycle, database
   migration, onboarding widgets, shell navigation and shared design-system
-  widgets. The historical report claimed `flutter analyze` was clean; Stage 0
-  did not execute it.
+  widgets. The historical report claimed `flutter analyze` was clean; that has
+  not been reproduced in this environment.
 - **No learning engine, content, authentication, HTTP client, sync engine or AI
   calls.**
 
@@ -69,11 +70,9 @@ so run it with `flutter` on your PATH.
 
 ## Prerequisites
 
-- `pubspec.yaml` declares Flutter 3.27 or newer (Dart 3.6+), but
-  `pubspec.lock` currently requires Flutter 3.44+ / Dart 3.13+. These
-  constraints must be aligned in Stage 1.
+- `pubspec.yaml`, `pubspec.lock` and CI now require Flutter 3.44+ / Dart 3.13+.
 - The historical claim that the code was verified with Flutter 3.47.9 / Dart
-  3.13.7 was not reproduced in Stage 0; no Flutter SDK is installed.
+  3.13.7 has not been reproduced here; no Flutter SDK is installed.
 - JDK 17 or newer for Gradle.
 - Android SDK platform 36 and build-tools 36 for the included runner.
 - An emulator or device for a full run.
@@ -83,7 +82,7 @@ so run it with `flutter` on your PATH.
 The runner is included under `android/` and was generated from a Flutter 3.47
 template (AGP 9.1, Gradle 9.3.1, Kotlin 2.4.0, `compileSdk` 36). There is no
 need to regenerate scaffolding to build the app, but it has not been built in
-Stage 0.
+this environment.
 
 - The application ID is the provisional `com.quira.quira_mobile`; the final
   identity is open (D9/O-009).

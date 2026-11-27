@@ -1,10 +1,10 @@
 # AI Orchestration — Quira
 
 **Status:** Existing design and implementation spike, intentionally deferred
-(2026-11-19). `orchestration.rs` is **not declared** in
-`services/api/src/ai/mod.rs`; it is not compiled or tested and contains static
-compile/interface mismatches. No provider call exists. See
-[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
+(2026-11-19; build reconciliation 2026-11-24). `orchestration.rs` is declared in
+`services/api/src/ai/mod.rs`, compiles and passes mock-only tests. No HTTP path
+or provider call exists. See [`README.md`](../../README.md) and
+[`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Overview
 
@@ -261,22 +261,23 @@ If the caller wishes to record cost across multiple runs, they should accumulate
 
 ## 9. Verification Status
 
-**No orchestration verification was performed in Stage 0.** The module is
-undeclared, so none of its code or tests is compiled.
+The module was declared and compiled on 2026-11-24. `cargo check --locked
+--all-targets` and `cargo test --locked` passed with Rust 1.100.0; the
+orchestration tests are mock-only.
 
 | Check | Current status |
 |---|---|
-| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
-| Orchestration tests | **Not compiled**; six test attributes exist in an undeclared module |
+| `cargo check` / `cargo test` | **Passed** with Rust 1.100.0 |
+| Orchestration tests | **Passed** as part of the library suite; mock-only |
 | Live model calls | 0 |
-| Provider-agnostic operation | Design intent only; no runnable path |
-| Static interface compatibility | **Not established**; multiple likely compile errors |
+| Provider-agnostic operation | Compiles and tests with `MockAdapter`; no production path |
+| Static interface compatibility | **Established by compilation** |
 
 ## 10. To Support Stage 5
 
-- Reconcile imports, re-exports, capability access, history types, error tuples
-  and escalation return types before declaring the module.
 - Resolve D3/O-002 before learner data exists.
-- Configure escalation policies and targets after the workflow compiles.
+- Configure escalation policies and targets for a real workload.
 - Implement concrete provider adapters and integration tests after O-006.
-- Document the escalation policy configuration format when it exists.
+- Add durable run persistence and document the escalation configuration format.
+- Keep the workflow outside the production request path until the Stage 5 exit
+  condition is met.

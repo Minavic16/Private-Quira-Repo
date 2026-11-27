@@ -4,7 +4,7 @@
 in `services/api/migrations/20261030000200_domain_foundation.sql` and the Rust
 entities in `services/api/src/domain`. Current implementation status, including
 integration and verification, is authoritative in [`README.md`](../../README.md).
-**Last reviewed:** 2026-11-19.
+**Last reviewed:** 2026-11-27.
 
 This document is the relational map. Educational meaning is in
 [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md); lifecycle and validation rules are in
@@ -35,7 +35,7 @@ entity_status_transitions   logical history, polymorphic entity reference
 audit_events                logical audit log, polymorphic entity reference
 ```
 
-The schema has 29 tables and two derived views. There is one server database and
+The schema has 30 tables and two derived views. There is one server database and
 no cross-service relationships.
 
 ---
@@ -366,7 +366,8 @@ computes a percentage.
   validation.
 - Topic cycles longer than a self-loop have the same limitation.
 - `entity_status_transitions` is not foreign-keyed to the entity it describes.
-- The migration has not been executed against PostgreSQL in this environment.
+- The migration has been executed under PGlite PostgreSQL 18.7, but not against a
+  native PostgreSQL server in this environment; native execution remains a gate.
 - There is no live learner/evidence API, so repository coverage is limited to
   curriculum reads.
 - The SQLite cache is not a mirror of every server table; it deliberately stores

@@ -4,7 +4,7 @@
 implemented in source and SQL. This document describes design and intended
 boundaries; it is not proof that the design is integrated or verified. The
 authoritative current status is in [`README.md`](README.md). Last reviewed
-2026-11-19. Product requirements are in
+2026-11-27. Product requirements are in
 [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). Decisions and their status are in
 [`DECISIONS.md`](DECISIONS.md). The domain model is documented in
 [`docs/domain/`](docs/domain/).
@@ -109,7 +109,7 @@ quira/
 | Directory | Rationale |
 | --- | --- |
 | `apps/mobile` | The production client is a distinct deployable artefact with its own SDK, tests and release cadence. Keeping it under `apps/` prevents backend conventions leaking into Flutter code. |
-| `apps/web-prototype` | Preserves historically tested learner-state behaviour and visual decisions without pretending the React stack is production. It has its own `package.json` and verification script; its checks were not re-run in Stage 0. |
+| `apps/web-prototype` | Preserves historically tested learner-state behaviour and visual decisions without pretending the React stack is production. It has its own `package.json` and verification script; typecheck, 40/40 tests and the build passed on 2026-11-24. |
 | `services/api` | One deployable backend. The plural `services/` leaves room for a genuinely independent extraction later, not an invitation to create one now. |
 | `contracts` | Language-neutral source of truth shared by Flutter, Rust, the harness and future clients. Avoids generated DTOs being owned by one runtime. |
 | `evals` | Evaluation datasets, contracts under test, prompts and reports have a different lifecycle and confidentiality profile from production code. Separation keeps them out of the API image while preserving atomic changes in one commit. |
@@ -147,9 +147,9 @@ modules marked *implemented* have code today.
 | Adaptive questioning | Selection policy for the next informative question | Content authoring | Deferred |
 | Intervention | Hints, explanations, remediation, sequencing decisions | Direct model calls | Types and lifecycle; no delivery |
 | Mastery and progress | Objective-specific mastery dimensions, retention/transfer records | A single global percentage | Conservative evaluator implemented |
-| AI orchestration | Build permitted context, invoke contracts, validate outputs, persist traces | Educational policy definitions | Design spike only; module not declared |
-| Model adapters | Provider-independent request/response mapping, retries, usage and cost | Learner state | Design spike only; `MockAdapter` only, module not declared |
-| Model harness and evaluation | Dataset execution, comparison, quality and failure analysis | Production request path | Design spike only; no store, datasets or runs |
+| AI orchestration | Build permitted context, invoke contracts, validate outputs, persist traces | Educational policy definitions | Design spike only; module declared, compiles and mock-tested; no HTTP path |
+| Model adapters | Provider-independent request/response mapping, retries, usage and cost | Learner state | Design spike only; `MockAdapter` only; module declared and mock-tested |
+| Model harness and evaluation | Dataset execution, comparison, quality and failure analysis | Production request path | Design spike only; in-memory store, no datasets or runs |
 | Escalation and routing | Capability-driven routing and escalation records | Unconditional “try a bigger model” | Design intent only; deferred |
 | Offline synchronisation | Change intake, idempotency, conflict detection | AI reasoning while offline | SQLite outbox foundation; no sync engine |
 | Analytics and audit | Operational and audit events with data minimisation | Mastery inference | Audit types and append-only schema |
@@ -235,7 +235,7 @@ The OpenAPI description for these endpoints is
 - PostgreSQL is the system of record for identity, curriculum, content metadata,
   sessions, responses, evidence, diagnoses, assessment decisions, interventions,
   mastery and AI traces.
-- Phase 2 adds 29 tables: curriculum and CDG provenance, questions and immutable
+- Phase 2 adds 30 tables: curriculum and CDG provenance, questions and immutable
   versions, sessions, responses and interpretations, evidence, hypotheses and
   findings, interventions, mastery evaluations, items, external references,
   status history and audit. Two views expose evidence summary and the latest
@@ -255,8 +255,12 @@ The OpenAPI description for these endpoints is
 - Migration files are immutable once applied. Corrections arrive as new files.
 - Append-only tables reject `UPDATE` and `DELETE` by trigger. Corrections create
   superseding rows. Foreign keys use `RESTRICT`; there is no server-side cascade.
-- The Phase 2 migration has not been executed in this environment because
-  PostgreSQL, `psql` and Docker/Podman are absent.
+- The Phase 2 migration has been executed under PGlite PostgreSQL 18.7 in this
+  environment (30 tables, 166 checks, 78 foreign keys, 29 triggers, 100 indexes,
+  2 views; 19 invariant cases and both views passed). It has **not** been applied
+  to a native PostgreSQL server because PRoot cannot initialize the server's
+  shared memory. The gated `tokio-postgres` test still requires a native
+  disposable database.
 
 ### SQLite (device)
 
@@ -287,11 +291,11 @@ database stores object keys and metadata, not permanent public URLs.
 ## 7. AI architecture
 
 This section defines the intended AI boundary. A partial AI design and
-implementation spike exists in `services/api/src/ai/`, but its adapter,
-experiment and orchestration modules are not declared in `ai/mod.rs`; they are
-not compiled or tested and contain likely compile blockers. No AI call is made
-and no AI output reaches a learner-facing decision. The spike is deferred to
-Stage 5 (D4).
+implementation spike exists in `services/api/src/ai/`. Its adapter, experiment and
+orchestration modules are declared in `ai/mod.rs`, compile and pass mock-only
+tests, but there is no HTTP integration, durable store, dataset or provider call.
+No AI output reaches a learner-facing decision. The spike is deferred to Stage 5
+(D4).
 
 ```text
 application workflow
@@ -422,14 +426,15 @@ decisions. Do not log full student responses or prompt content by default.
 
 ## 12. Testing strategy
 
-| Level | Current Phase 2 baseline | Planned |
+| Level | Current Stage 1 baseline | Planned |
 | --- | --- | --- |
-| Rust unit | Domain invariants, configuration, migration discovery, router/error/request-ID behaviour, curriculum handlers; 83 tests reported in the Phase 2 record, not re-executed in Stage 0 | Application workflows and AI contracts |
-| Rust integration | Seven educational edge cases (9 tests), 6 static contract/migration/OpenAPI tests, 1 gated PostgreSQL test | Live repository and workflow integration in CI |
-| Contract | OpenAPI 0.2.0 and static migration surface checks | JSON Schema validation and consumer/provider checks |
+| Rust unit | 109 tests passed, including domain invariants, configuration, migration discovery, router/error/request-ID behaviour, curriculum handlers and mock-only AI harness tests | Application workflows and AI contracts |
+| Rust integration | 9 educational edge-case tests and 8 static contract/migration/OpenAPI tests passed; the gated PostgreSQL test returned early because no native database was reachable | Live repository and workflow integration in CI |
+| Contract | OpenAPI 0.3.0 and static migration surface checks passed | JSON Schema validation and consumer/provider checks |
+| HTTP smoke | Live/meta 200, ready/curriculum 503, malformed UUID 400, unknown 404, request ID preserved; no database configured | PostgreSQL-backed route and client integration |
 | Flutter unit/widget | Schema v3 cache/outbox/onboarding tests authored; never executed in this environment | Session, sync, accessibility and offline conflict tests |
-| Prototype | React reference: 40 unit tests, 52 UI steps, 30 screenshots reported. Static UI reference: 32 checks reported. Neither re-run in Stage 0. | Keep as references; do not extend indefinitely |
-| AI evaluation | None; AI harness is an undeclared design spike | Stage 5 mock-only datasets, runs and comparison reports |
+| Prototype | React: typecheck, 40/40 unit tests and production build passed. Static UI: 32/32 tests passed. Playwright UI journey and screenshots were not re-run. | Keep as references; do not extend indefinitely |
+| AI evaluation | No evaluation run; 22 mock-only AI test attributes are included in the 109 library tests | Stage 5 mock-only datasets, runs and comparison reports |
 | End-to-end | None | Stage 3 vertical slice, Stage 4 device flows |
 
 Compilation and static analysis are necessary but not sufficient. A phase record
@@ -485,12 +490,12 @@ No real-time infrastructure is introduced in Phase 2.
 | --- | --- |
 | Monorepo | Implemented |
 | Flutter app | Local UI foundation plus SQLite schema v3; no backend client; not compiled or tested here |
-| Rust API | Implemented in source: config, TLS pool, migrations, health/meta, curriculum reads, errors, logs, graceful shutdown; not built or run in Stage 0 |
-| PostgreSQL schema | 29 domain tables plus two views; authored, never executed here |
+| Rust API | Implemented in source: config, TLS pool, migrations, health/meta, curriculum reads, errors, logs, graceful shutdown; format/check/Clippy/tests passed locally; no-database HTTP smoke passed, PostgreSQL-backed routes not run |
+| PostgreSQL schema | 30 domain tables plus two views; PGlite execution passed, native PostgreSQL not executed here |
 | Auth | Not implemented; learner endpoints deliberately absent; D3/O-002 open |
 | Learning domain | Types, invariants and schema implemented; no workflows |
 | Evidence and mastery | Conservative types and evaluator; no learner API |
-| AI adapters / orchestration / harness | Design and implementation spike only; modules not declared; not compiled or tested; deferred to Stage 5 |
+| AI adapters / orchestration / harness | Design and implementation spike; modules declared, compile and mock tests pass; no durable store, dataset or provider; deferred to Stage 5 |
 | Offline sync | Local cache/outbox schema only; no sync engine |
 | CI | Authored; not executed locally |
 | Deployment | Documented direction; no manifests beyond local compose |

@@ -1,6 +1,7 @@
 # Evaluation Methodology — Quira
 
-**Status:** Design methodology for the deferred AI harness (2026-11-19). No
+**Status:** Design methodology for the deferred AI harness (2026-11-19;
+compilation verification 2026-11-24). No
 evaluation has been executed. Eleven dimensions are design intent;
 `ExperimentEvaluation` currently represents six optional text fields. See
 [`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
@@ -260,13 +261,14 @@ validation, retries, errors, configuration, persistence) remain mandatory.
 
 ## 6. Verification Status
 
-**No evaluation was executed in Stage 0.** This is a methodology document for a
-deferred subsystem, not a report of results.
+**No evaluation was executed in Stage 0.** The modules were later declared and
+compiled on 2026-11-24, but this remains a methodology document for a deferred
+subsystem, not a report of results.
 
 | Check | Current status |
 |---|---|
-| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
-| Evaluation implementation | **Undeclared module**; not compiled |
+| `cargo check` / `cargo test` | **Passed** with Rust 1.100.0; mock-only tests |
+| Evaluation implementation | Declared and compiled; no dataset or evaluation run |
 | 11 evaluation dimensions | Design intent only; `ExperimentEvaluation` has six optional fields |
 | Full educational evaluation | 0 (deliberately deferred; 8 items) |
 | AI-based evaluation as sole judge | 0 (explicitly prohibited) |
@@ -274,8 +276,8 @@ deferred subsystem, not a report of results.
 
 ## 7. To Support Stage 5
 
-- Define datasets and the experiment store before running any experiment.
-- Ordinary engineering tests remain mandatory after the modules are declared.
+- Define datasets and durable experiment storage before running any experiment.
+- Ordinary engineering tests remain mandatory as the harness evolves.
 - Do not fabricate performance results or claim models have been evaluated.
 - Document the 8 deferred items and the conditions under which they may be
   resumed.

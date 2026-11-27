@@ -58,8 +58,8 @@ Screens:
   the production-direction note, kept out of the normal study flow.
 - **Not found** — invalid routes.
 
-The delivered prototype reported these interactions as verified end to end; they
-were **not re-run in Stage 0**:
+The delivered prototype's unit suite was re-run on 24 November 2026 (40/40
+passed). The full Playwright interaction journey below was **not re-run**:
 
 - Empty local state → setup prompt → select JAMB UTME and WAEC plus all three
   subjects → no continuation card is invented; Today moves straight to subject
@@ -193,33 +193,34 @@ once-daily greeting on Today.
 - Reduced-motion preference is respected by CSS and by the lesson outline scroll.
 - No web fonts, images, video, analytics, or third-party runtime requests. The app
   is a single HTML entry plus CSS and JS.
-- Reported build output (not re-run in Stage 0): **JS 277.1 kB raw / 83.9 kB
-  gzip**, **CSS 31.1 kB raw / 5.9 kB gzip**. `node_modules` was 96 MB on disk;
-  the build output was 309 kB.
+- Build output re-run on 24 November 2026: **JS 277.14 kB raw / 83.92 kB gzip**,
+  **CSS 31.09 kB raw / 5.89 kB gzip**. `node_modules` was 96 MB on disk; the
+  build output was 309 kB.
 - Target: modern mobile Chrome/Android WebView (the layout uses CSS grid,
   `clamp`, `dvh` with a `vh` fallback, and `:has` for the option focus ring).
 
 ## Verification
 
-Commands and historical results from the delivered state. **Stage 0 did not
-re-run these checks** (Node is absent); treat them as reported, not current.
+Commands and results from the current checkout. Typecheck, 40/40 tests and the
+production build were re-run on 24 November 2026 with Node 24.18.0.
 
 ```bash
 npm run typecheck
-# tsc --noEmit — reported exit 0
+# tsc --noEmit — passed
 
 npm test
 # node --test "test/**/*.test.ts"
-# reported: 40 tests, 40 pass, 0 fail
+# 40 tests, 40 pass, 0 fail
 
 npm run build
-# reported exit 0
+# passed
 # JS 277.14 kB raw / 83.92 kB gzip
 # CSS 31.09 kB raw / 5.89 kB gzip
 
 npm run verify:ui
+# Not re-run on 24 November 2026.
 # Requires `npm run preview` on port 4173; drives it with Playwright + Chromium.
-# reported: 52 logged steps, including 30 screenshots; all passed.
+# Historical report: 52 logged steps, including 30 screenshots; all passed.
 ```
 
 `scripts/verify-ui.mjs` checks the full journey, persistence across a reload,

@@ -2,9 +2,9 @@
 
 **Status:** historical Phase 2 reference for deploying the current foundation. No
 production deployment has been performed. The platform is not selected (O-007).
-The Phase 2 domain migration has been authored but not executed against
-PostgreSQL. Current implementation status is authoritative in
-[`README.md`](../README.md); stage sequencing is in
+The Phase 2 domain migration has been executed under PGlite PostgreSQL 18.7 but
+not against a native PostgreSQL server. Current implementation status is
+authoritative in [`README.md`](../README.md); stage sequencing is in
 [`ROADMAP.md`](../ROADMAP.md).
 
 This guide describes the minimum honest deployment path for the current API. It

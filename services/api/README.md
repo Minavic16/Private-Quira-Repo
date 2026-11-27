@@ -3,11 +3,12 @@
 The Rust backend monolith. Axum and Tokio provide HTTP; PostgreSQL is the system
 of record; AI providers will sit behind adapters in later stages.
 
-**Current scope (Phase 2 baseline):** the educational domain, a 29-table
+**Current scope (Stage 1 partial baseline):** the educational domain, a 30-table
 PostgreSQL schema, a read-only curriculum API and an explicit curriculum
 repository. No learner, response, evidence, diagnosis, intervention or mastery
-endpoints exist yet. The service was not built or run in Stage 0; current status
-is authoritative in the repository [`README.md`](../../README.md).
+endpoints exist yet. Format, check, Clippy, tests, `cargo audit` and a
+no-database HTTP smoke test passed locally on 2026-11-24 to 2026-11-26. Current
+status is authoritative in the repository [`README.md`](../../README.md).
 
 ## Endpoints
 
@@ -34,8 +35,7 @@ GET /api/v1/nope   404  {"type":"about:blank","title":"Not found",...,"code":"no
 ```
 
 The runtime version comes from `Cargo.toml` (`0.3.0`). The OpenAPI document is
-still `0.2.0`; the version mismatch is recorded in the repository README and must
-be reconciled in Stage 1.
+also `0.3.0`, and a contract test asserts equality.
 
 Every response carries `x-request-id`. A caller-supplied ID is preserved;
 otherwise a UUID is generated. The ID is also used in logs and traces.
@@ -84,9 +84,11 @@ cargo run --bin migrate
 - The API never auto-migrates.
 
 The initial migration creates only `app_metadata`. Phase 2 adds the domain
-foundation: 29 tables, two views, constraints, indexes and append-only triggers.
-Neither migration has been executed in the current environment because
-PostgreSQL and Docker are unavailable.
+foundation: 30 tables, two views, constraints, indexes and append-only triggers.
+Both migrations were applied under PGlite PostgreSQL 18.7 on 2026-11-24 (166
+checks, 78 foreign keys, 29 triggers, 100 indexes, 2 views). They have **not**
+been applied to a native PostgreSQL server in the current environment, so the
+gated `postgres_contract` test remains unexecuted.
 
 ## Structure
 
@@ -123,38 +125,39 @@ src/
   main.rs              process startup and graceful shutdown
 ```
 
-Application workflows and a real AI adapter path are not implemented. The
-existing AI modules are a deferred, undeclared design spike; see Stage 5.
-Do not create empty module trees in advance.
+Application workflows and a real AI adapter path are not implemented. The AI
+modules are a deferred design spike that now compiles and passes mock-only tests;
+there is no HTTP path, durable store or provider. See Stage 5. Do not create empty
+module trees in advance.
 
 ## Verification
 
-Results reported on 2026-10-30. They were **not re-executed in Stage 0** (no
-Rust, PostgreSQL or Flutter toolchain was installed).
+Executed on 2026-11-24 and re-verified on 2026-11-26 with Rust 1.100.0:
 
-| Check | Historical result |
+| Check | Result |
 | --- | --- |
-| `cargo fmt --all -- --check` | Reported passed |
-| `cargo check --all-targets` | Reported passed |
-| `cargo clippy --all-targets -- -D warnings` | Reported passed |
-| `cargo test --all-targets` | Reported: 83 library, 6 contract, 9 edge-case tests passed |
-| Live PostgreSQL test | **Skipped** (`TEST_DATABASE_URL` unset) |
-| Migration against live PostgreSQL | **Not run** |
+| `cargo fmt --all -- --check` | Passed |
+| `cargo check --locked --all-targets` | Passed |
+| `cargo clippy --locked --all-targets -- -D warnings` | Passed |
+| `cargo test --locked` | 109 library + 8 contract-surface + 9 edge-case tests passed |
+| `cargo audit` | 0 vulnerabilities across 167 dependencies after updating `ctutils` 0.4.2 → 0.4.4 (RUSTSEC-2026-0385) |
+| Live PostgreSQL test | **Returned early** (`TEST_DATABASE_URL` unset); not verification |
+| Database-skip guard | With `QUIRA_REQUIRE_DATABASE_TESTS=1` and no URL, the test failed as intended |
+| Migration against native PostgreSQL | **Automated run not executed**; PGlite execution only. Owner reported a manual PostgreSQL check on 2026-11-27; commands/outputs not captured |
 | Flutter/Dart checks | **Not run** (SDK absent) |
-
-The historical test counts are not currently verified; other documents have
-stated 93 library tests, and static inspection counts 94 test attributes in
-declared modules.
+| API process smoke test | **Passed without a database:** live/meta 200, ready/curriculum 503, malformed UUID 400, unknown 404, request ID preserved |
 
 ## Limitations
 
-- No database integration test has executed against a live server.
+- No automated database integration test has executed against a native
+  PostgreSQL server. The owner reported a manual check on 2026-11-27; its exact
+  commands and outputs are not captured in the repository.
 - No authentication, authorization, CORS or rate limiting.
 - No learner, response, evidence, diagnosis, intervention or mastery HTTP
   endpoints; learner data is blocked on the authentication decision.
 - No integrated AI path: `adapter.rs`, `experiment.rs` and `orchestration.rs`
-  are an undeclared design spike; there is no live provider, harness run or trace
-  store. AI is deferred to Stage 5.
+  compile and are mock-tested, but there is no live provider, harness run or
+  durable trace store. AI is deferred to Stage 5.
 - No response/evidence mastery persistence adapter; curriculum reads only.
 - The readiness failure is logged by `tower-http` as an error even though it is
   an expected state during local startup; observability tuning is deferred.

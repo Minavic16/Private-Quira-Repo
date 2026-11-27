@@ -1,6 +1,6 @@
 # Quira — Project Context
 
-**Status:** living product and engineering context. Last reviewed 2026-11-19.
+**Status:** living product and engineering context. Last reviewed 2026-11-27.
 **Scope of this document:** why Quira exists, what it must become, and the
 educational constraints that every stage must respect. This document describes
 product intent, not current implementation status. The authoritative current
@@ -20,11 +20,14 @@ in unfamiliar situations.
 - **Next market:** WAEC candidates and other secondary-school learners.
 - **Longer term:** other examinations and educational contexts, if the evidence
   supports expansion.
-- **Current position:** Stage 0 documentation truth reset. The historical Phase 2
-  work produced the educational vocabulary, a PostgreSQL schema and a read-only
-  curriculum API. No AI calls, learner endpoints or learning workflows exist
-  yet. Quira is not an MVP. See [`README.md`](README.md) for the authoritative
-  status.
+- **Current position:** Stage 0 is complete; Stage 1 (reproducible engineering
+  baseline) is partially verified and incomplete. The historical Phase 2 work
+  produced the educational vocabulary, a PostgreSQL schema and a read-only
+  curriculum API. Rust checks and tests, prototype checks, dependency audits and
+  PGlite database invariants have executed; Flutter, native PostgreSQL and CI
+  have not. No AI calls, learner endpoints or learning workflows exist yet.
+  Quira is not an MVP.
+  See [`README.md`](README.md) for the authoritative status.
 
 Quira is **not** a conventional examination application, CBT platform, question
 bank or chatbot. A question bank optimises for exposure and scores. Quira must
@@ -349,10 +352,10 @@ infrastructure for controlled AI evaluations within that continuous-improvement
 approach.
 
 The harness is **not operational**. Existing AI code is a design and
-implementation spike preserved for Stage 5; it is not integrated into the Rust
-build, has not been compiled or tested as a harness, and does not call a
-provider. See [`README.md`](README.md) and
-[`docs/ai/AI_ARCHITECTURE.md`](docs/ai/AI_ARCHITECTURE.md).
+implementation spike preserved for Stage 5. Its modules are declared and compile,
+and mock-only tests pass, but it is not integrated into an HTTP path, has no
+durable store, dataset or provider call, and does not touch learner data. See
+[`README.md`](README.md) and [`docs/ai/AI_ARCHITECTURE.md`](docs/ai/AI_ARCHITECTURE.md).
 
 The harness must support:
 
@@ -481,16 +484,16 @@ purposes.
 
 | Stage | Focus | Status |
 | --- | --- | --- |
-| 0 | Documentation truth reset and authoritative status | Documentation reconciled; review pending |
-| 1 | Reproducible engineering baseline (toolchains, builds, tests, migrations, CI) | Not started; toolchains absent in the current environment |
+| 0 | Documentation truth reset and authoritative status | Complete; committed as `e1bf338` |
+| 1 | Reproducible engineering baseline (toolchains, builds, tests, migrations, CI) | In progress; Rust, prototypes, PGlite invariants and no-database API smoke verified; Flutter, native PostgreSQL and CI blocked |
 | 2 | Product and architecture decisions (MVP, auth, content, deployment, Android) | Not started; D3, D6, D9 and D10 remain open |
-| 3 | Production MVP vertical slice (content, auth, writes, hardening, Flutter integration) | Not started; blocked by D3, D5 and D6 |
+| 3 | Production MVP vertical slice (content, auth, writes, hardening, Flutter integration) | Not started; blocked by D3 and D6; hardening awaits native PostgreSQL verification |
 | 4 | Flutter product completion and device release candidate | Not started |
-| 5 | AI harness revival after the MVP | Deferred by D4 |
+| 5 | AI harness revival after the MVP | Deferred by D4; modules compile and mock tests pass |
 | 6 | Production readiness and operations | Not started; blocked by D10 |
 
-See [`ROADMAP.md`](ROADMAP.md) for dependencies and exit criteria. No stage
-beyond Stage 0 is complete, and no future stage is in progress.
+See [`ROADMAP.md`](ROADMAP.md) for dependencies and exit criteria. Stage 0 is
+complete; Stage 1 is in progress and not complete; no later stage has started.
 
 ---
 

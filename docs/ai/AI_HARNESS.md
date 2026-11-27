@@ -1,8 +1,9 @@
 # AI Harness — Quira
 
 **Status:** Existing design and implementation spike, intentionally deferred
-(2026-11-19). The harness is **not integrated** into the Rust build, has not
-been compiled or tested, and has no experiment store, datasets or runs. See
+(2026-11-19; build reconciliation 2026-11-24). The harness modules are declared
+in the Rust build and pass mock-only tests. There is no durable experiment store,
+datasets, runs, HTTP integration or provider call. See
 [`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Purpose
@@ -184,26 +185,24 @@ without evidence/permission. Held-out set not used for prompt iteration.
 
 ## 6. Verification Status
 
-**No harness verification was performed in Stage 0.** The modules are not
-declared in `services/api/src/ai/mod.rs`, and no Rust toolchain was available.
+The modules were declared and compiled on 2026-11-24. `cargo check --locked
+--all-targets` and `cargo test --locked` passed with Rust 1.100.0; the 22 AI test
+attributes run as mock-only tests within the 109 passing library tests.
 
 | Check | Current status |
 |---|---|
-| `cargo check` / `cargo test` (harness) | **Not run**; modules undeclared |
-| Harness tests | **Not compiled**; no result |
-| Experiment store | **Not implemented**; trait only |
+| `cargo check` / `cargo test` (harness) | **Passed**; modules declared |
+| Harness tests | **Passed**; mock-only, no network |
+| Experiment store | **In-memory store implemented**; no durable persistence |
 | Datasets and reports | **Absent**; `evals/README.md` is a placeholder |
-| PostgreSQL migration executed | 0 (never run against live server) |
+| Native PostgreSQL migration executed | 0 (PGlite only) |
 | Flutter/Dart tests | 0 (SDK absent) |
 | Live model calls | 0 (no provider adapter) |
 
-Historical claims that harness components were compiled and tested are withdrawn.
-
 ## 7. To Support Stage 5
 
-- Reconcile and declare the orphaned modules; fix compile and interface errors.
-- Implement `ExperimentStore` and the persistence path.
-- Execute PostgreSQL migration against a disposable database.
+- Add durable `ExperimentStore` persistence.
+- Execute the migration and gated tests against disposable native PostgreSQL.
 - Decide D3/O-002 before learner data exists.
 - Decide O-006 before any provider call with real learner data.
 - Curate versioned datasets and run mock-only experiments before provider

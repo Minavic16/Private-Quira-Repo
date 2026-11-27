@@ -6,7 +6,7 @@
 endpoint or learner-facing mastery display exists. Current implementation status,
 including integration and verification, is authoritative in
 [`README.md`](../../README.md).
-**Last reviewed:** 2026-11-19.
+**Last reviewed:** 2026-11-27.
 
 Mastery is an evidence-linked decision about one learner, one objective and
 specific dimensions. It is never a universal percentage, a streak or a count of
@@ -185,9 +185,11 @@ The evaluator enforces two independent safeguards:
 
 A correct answer to a difficult question is still one observation. Task
 complexity does not substitute for evidence of understanding, retention or
-transfer. The Phase 2 record reports direct coverage in
-`a_correct_answer_to_a_difficult_question_does_not_establish_understanding`;
-Stage 0 did not re-execute it.
+transfer. The nine educational edge-case tests, including
+`a_correct_answer_to_a_difficult_question_does_not_establish_understanding`,
+passed on 2026-11-24. The PGlite invariant suite also confirms that mastery
+requires two independent supporting observations and rejects cross-learner
+evidence.
 
 Likewise, two correct answers in the same session do not establish independence.
 The sessions are counted, not the raw number of attempts.
@@ -305,9 +307,9 @@ prohibition on universal percentages.
 | Capability | Status |
 | --- | --- |
 | Seven mastery dimensions | Implemented in source |
-| Criteria validation | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Conservative evaluator | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Append-only evaluation schema | Authored; not executed here |
+| Criteria validation | Implemented; library tests passed 2026-11-24 |
+| Conservative evaluator | Implemented; library and edge-case tests passed 2026-11-24 |
+| Append-only evaluation schema | PGlite execution passed; native PostgreSQL execution pending |
 | Evaluation persistence adapter | Not implemented |
 | Mastery API | Not implemented |
 | Mastery UI | Not implemented |

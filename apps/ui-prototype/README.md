@@ -71,17 +71,14 @@ npm install   # test-only dependency (linkedom); the prototype itself has none
 npm test
 ```
 
-The prototype reports 32 checks executed on 2 November 2026, all passed. They
-cover every JAMB and WAEC case in the implementation directive, examination
-switching, preservation and trimming of selections, duplicate and overflow
-defence, Continue gating, optional names, reopening the screen, the profile
-hand-off, the visible subject list, template selectors, local links and
-learner-facing terminology. The UI tests load the real
+The prototype's 32 checks were re-run on 24 November 2026 and all 32 passed with
+Node 24.18.0. They cover every JAMB and WAEC case in the implementation
+directive, examination switching, preservation and trimming of selections,
+duplicate and overflow defence, Continue gating, optional names, reopening the
+screen, the profile hand-off, the visible subject list, template selectors, local
+links and learner-facing terminology. The UI tests load the real
 `onboarding.html`/`profile.html` and `app.js` into a DOM implementation
 (`linkedom`) and drive real click events.
-
-**Stage 0 did not re-run these checks** because Node is absent. The result is a
-historical report, not current verification.
 
 Not executed here: real-browser visual layout, console-error capture and touch
 scrolling (no Chromium runtime is installed), and any Flutter analyzer or test

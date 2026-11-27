@@ -1,7 +1,7 @@
 # Quira — Decisions
 
 **Status:** authoritative register of approved, provisional and unresolved
-decisions. Last reviewed 2026-11-19. Current implementation status is in
+decisions. Last reviewed 2026-11-27. Current implementation status is in
 [`README.md`](README.md); sequence is in [`ROADMAP.md`](ROADMAP.md).
 
 A decision is not approved merely because it appears in code. Each entry states
@@ -449,13 +449,17 @@ PostgreSQL, object storage and secret management. Do not introduce Kubernetes.
 
 ### O-008 — CI database integration approach
 
-**Partially addressed in Phase 2.** A gated live-PostgreSQL test and static
-migration/OpenAPI contract tests exist. CI has not been executed and no CI service
-container is configured, so this remains open.
+**Partially addressed.** A gated live-PostgreSQL test and static
+migration/OpenAPI contract tests exist. Stage 1 work added a PostgreSQL 17
+service container, migration step, `QUIRA_REQUIRE_DATABASE_TESTS=1`, static UI and
+dependency-audit jobs. CI has still **not been executed**, so this remains open
+until a workflow run passes and its results are recorded. A local `cargo audit`
+(0.23.0) reported 0 vulnerabilities after the `ctutils` security update, and
+both npm audits were clean; those local runs do not substitute for the workflow.
 
-**Recommendation:** GitHub Actions service container for PostgreSQL plus a
-dedicated test database. Add integration tests and required PostgreSQL checks in
-Stage 1 (D7), not just unit tests.
+**Recommendation:** keep the GitHub Actions service container for PostgreSQL and
+the dedicated test database. Add integration tests and required PostgreSQL checks
+as Stage 1 evidence (D7), not just unit tests.
 
 ### O-009 — Flutter platform scaffolding and application ID
 

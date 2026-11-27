@@ -1,7 +1,10 @@
 # Evaluation harness and datasets
 
-**Status:** empty placeholder, deferred to Stage 5. No evaluations have been run
-and no harness exists. Nothing here is a claim about model quality.
+**Status:** empty evaluation workspace, deferred to Stage 5. No evaluation
+harness runner, datasets or reports exist, and no evaluations have been run. The
+deferred in-crate AI spike compiles and passes mock-only tests, but it is not an
+evaluation programme and must not be presented as one. Nothing here is a claim
+about model quality.
 
 This directory will hold Quira's provider-independent AI evaluation
 infrastructure. It is separate from the production request path and must never be

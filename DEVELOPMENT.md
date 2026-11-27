@@ -1,9 +1,11 @@
 # Quira — Development Guide
 
 **Status:** development guide for the current foundation. Last reviewed
-2026-11-19. Current implementation status is authoritative in
-[`README.md`](README.md). Commands in this guide describe intended usage; Stage 0
-did not execute them.
+2026-11-27 during a partial Stage 1 pass. Current implementation status is
+authoritative in [`README.md`](README.md); executed evidence is recorded in
+[`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md). Commands marked
+“executed” in this guide ran on the current host; everything else is intended
+usage, not a recorded result.
 
 This guide covers local setup, commands and conventions. Architecture is in
 [`ARCHITECTURE.md`](ARCHITECTURE.md); product requirements are in
@@ -14,26 +16,32 @@ This guide covers local setup, commands and conventions. Architecture is in
 
 ## 1. Toolchain
 
-| Tool | Version recorded in Phase 2 | Current Stage 0 environment |
+| Tool | Version | Current environment |
 | --- | --- | --- |
-| Rust | 1.99.0 | **Not installed** |
-| Cargo | 1.99.0 | **Not installed** |
-| rustfmt | 1.10.0 | **Not installed** |
-| Clippy | 0.1.99 | **Not installed** |
-| Node.js | 24.18.0 | **Not installed** |
-| npm | 11.20.0 | **Not installed** |
+| Rust | 1.100.0 (pinned) | **Installed**; format/check/Clippy/tests executed |
+| Crate MSRV | 1.87 declared in `Cargo.toml` | Satisfied by Rust 1.100.0 |
+| Cargo | 1.100.0 | **Installed** |
+| rustfmt | 1.100.0 component | **Installed** |
+| Clippy | 1.100.0 component | **Installed** |
+| Node.js | 24.18.0 (pinned in `.nvmrc`) | **Installed at `/tmp/opencode/node`**; prototype tests executed |
+| npm | Bundled with Node 24.18.0 | **Installed** |
 | Make | 4.3 | Available |
-| Flutter | 3.27+ declared; lockfile requires 3.44+ | **Not installed** |
-| Dart | 3.6+ declared; lockfile requires 3.13+ | **Not installed** |
-| PostgreSQL | 17 recommended | **Not installed** |
+| Flutter | 3.44.0 (manifest, lockfile and CI) | **Not installed** |
+| Dart | 3.13.0+ (manifest and lockfile) | **Not installed** |
+| PostgreSQL | 17 in CI; 18.7 via PGlite locally | **Native server unavailable**; PGlite executed migrations |
 | Docker / Podman | Any recent | **Not installed** |
 | `sqlite3` CLI | Optional | **Not installed** |
 | Python | 3.13.13 | Available |
+| cargo-audit | 0.23.0 | Available as a prebuilt aarch64 binary; Rust audit executed |
 | Git | 2.43.0 | Available |
 
-Do not report Flutter, database, container, Rust or Node checks as passed unless
-the tools are actually present. The Phase 2 record lists what was reported at the
-time; Stage 0 re-ran none of it.
+Do not report Flutter, Android, native PostgreSQL, container, CI or deployment
+checks as passed unless the tools are actually present and the commands were
+executed. The Rust and Node results above are recorded in
+[`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md); the rest are not.
+
+The repository pins Rust in `services/api/rust-toolchain.toml` and Node in
+`.nvmrc`. CI also pins Flutter 3.44.0.
 
 ---
 
@@ -97,6 +105,10 @@ cargo run
 # GET /api/v1/meta is 200
 ```
 
+This smoke path was executed on 2026-11-24 and re-executed on 2026-11-26: live/meta 200, ready and curriculum
+503, malformed UUID 400, unknown path 404, and a supplied request ID was
+preserved.
+
 The API intentionally fails startup if `DATABASE_URL` is set but unreachable. It
 only starts without a database when the variable is absent in a non-production
 environment.
@@ -142,26 +154,40 @@ approved.
 ```bash
 cd services/api
 cargo fmt --all -- --check
-CARGO_BUILD_JOBS=1 cargo check --all-targets
-CARGO_BUILD_JOBS=1 cargo clippy --all-targets -- -D warnings
-CARGO_BUILD_JOBS=1 cargo test --all-targets
+CARGO_BUILD_JOBS=1 cargo check --locked --all-targets
+CARGO_BUILD_JOBS=1 cargo clippy --locked --all-targets -- -D warnings
+CARGO_BUILD_JOBS=1 cargo test --locked
+cargo audit
 ```
+
+These commands passed on 2026-11-24 and were re-run on 2026-11-26 after the
+`ctutils` security update, with the same 126 non-database tests. The test run
+reported 109 library tests, 8 contract-surface tests and 9 educational
+edge-case tests; the gated PostgreSQL test returned early because
+`TEST_DATABASE_URL` was unset. A skip is not database verification.
+
+`cargo audit` 0.23.0 initially found RUSTSEC-2026-0385 in `ctutils 0.4.2`;
+`ctutils` was updated to 0.4.4 and the declared MSRV raised to 1.87. The
+follow-up scan covered 167 dependencies and reported 0 vulnerabilities. This is
+a local audit, not a substitute for the CI RustSec action.
 
 `CARGO_BUILD_JOBS=1` is recommended on the current constrained host. It is not a
 requirement on a normal developer machine.
 
 The suite includes domain unit tests, educational edge-case tests, static
-migration/OpenAPI contract tests and one gated PostgreSQL test. The database test
-runs only when `TEST_DATABASE_URL` points at a **disposable** database:
+migration/OpenAPI contract tests, mock-only AI harness tests and one gated
+PostgreSQL test. The database test runs only when `TEST_DATABASE_URL` points at a
+**disposable** database:
 
 ```bash
 export TEST_DATABASE_URL='postgres://quira:quira@127.0.0.1:5432/quira_test?sslmode=prefer'
-cargo test --test postgres_contract
+QUIRA_REQUIRE_DATABASE_TESTS=1 cargo test --locked --test postgres_contract
 ```
 
 It applies migrations and inserts fixtures. Never point it at development,
-staging or production data. Without the variable it reports pass by skipping; that
-is not evidence that the SQL executed.
+staging or production data. With `QUIRA_REQUIRE_DATABASE_TESTS=1`, an unset
+`TEST_DATABASE_URL` fails the test instead of skipping it. CI sets both
+variables.
 
 ---
 
@@ -190,10 +216,18 @@ Rules:
 The API does not auto-migrate. This is deliberate: a failed API rollout must not
 silently rewrite the schema.
 
-Phase 2 adds `20261030000200_domain_foundation.sql`: 29 tables, two views,
+Phase 2 adds `20261030000200_domain_foundation.sql`: 30 tables, two views,
 constraints, indexes, append-only triggers and explicit supersession chains. It
-builds on the Phase 1 `app_metadata` migration. It has **not been executed**
-against PostgreSQL in this environment.
+builds on the Phase 1 `app_metadata` migration. Under PGlite PostgreSQL 18.7 it
+produced 166 `CHECK` constraints, 78 foreign keys, 29 unique constraints, 29
+non-internal triggers and 100 indexes; all 19 invariant cases and both derived
+views passed.
+
+It has **not** been applied to a native PostgreSQL server in this environment:
+`initdb` fails under PRoot with `shmget(...) Input/output error`. The repository
+owner reported manually verifying the PostgreSQL database on 2026-11-27, but the
+commands and outputs were not captured here. Run the gated test against native
+PostgreSQL before treating the schema as production-ready.
 
 When changing a migration before it has been applied anywhere shared, review the
 SQL and rerun the gated test against a disposable database. Once applied, edit
@@ -212,10 +246,20 @@ make db-up
 
 ```bash
 cd apps/web-prototype
+npm ci
 npm run typecheck
 npm test
 npm run build
 npm run dev        # http://localhost:5173
+```
+
+On 2026-11-24 typecheck, 40/40 tests and the build passed. The static UI
+prototype separately passed 32/32 tests:
+
+```bash
+cd apps/ui-prototype
+npm ci
+npm test
 ```
 
 UI verification requires a preview server and Playwright Chromium:
@@ -234,13 +278,13 @@ a reference; do not add production features to it.
 
 ## 6. Flutter
 
-The manifest declares Flutter 3.27+ / Dart 3.6+, but `pubspec.lock` currently
-requires Flutter 3.44+ / Dart 3.13+. Align them in Stage 1 before treating this
-as a supported setup. The Android SDK is also required.
+The manifest, lockfile and CI now agree on Flutter 3.44+ / Dart 3.13+. The
+Flutter SDK and Android SDK are **not installed** in this environment, so none of
+the commands below has been executed against the current sources.
 
 ```bash
 cd apps/mobile
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter analyze
 flutter test
 dart format --output=none --set-exit-if-changed lib test
@@ -248,8 +292,8 @@ flutter run --dart-define=QUIRA_API_BASE_URL=http://10.0.2.2:8080/api/v1
 ```
 
 The Android runner is included under `apps/mobile/android/`; it does not need to
-be regenerated. It has not been built in Stage 0. The application ID is the
-provisional `com.quira.quira_mobile`, and release builds use debug signing
+be regenerated. It has not been built. The application ID is the provisional
+`com.quira.quira_mobile`, and release builds use debug signing
 (`O-009`/D9 in [`DECISIONS.md`](DECISIONS.md)). Do not ship with that
 configuration.
 
@@ -272,14 +316,16 @@ Flutter SDK is absent.
 
 ```bash
 make help          # list targets
-make verify        # Rust checks + prototype checks (Flutter not included)
+make verify        # Rust checks + prototype checks + OpenAPI JSON
 make verify-all    # verify + Flutter checks; fails if Flutter is unavailable
 make api-run
 make api-migrate
+make api-test-db   # gated native PostgreSQL contract test
 make db-up
 make db-down
 make web-dev
 make web-test
+make ui-test
 make mobile-test
 ```
 
@@ -344,18 +390,17 @@ migrations, contract changes and their consumers in one commit.
 
 | Job | Checks |
 | --- | --- |
-| `rust` | `cargo fmt --check`, `cargo check`, `cargo clippy -D warnings`, `cargo test` |
-| `prototype` | `npm ci`, typecheck, tests, production build |
-| `flutter` | `flutter pub get`, analyze, test, format check |
+| `rust` | pinned Rust 1.100.0; fmt, check, Clippy, migrations against PostgreSQL 17, tests with `QUIRA_REQUIRE_DATABASE_TESTS=1`, RustSec audit |
+| `prototype` | `npm ci`, typecheck, tests, production build, `npm audit` |
+| `ui-prototype` | `npm ci`, static UI tests, `npm audit` |
+| `flutter` | pinned Flutter 3.44.0; lockfile fetch, format check, analyze, test, debug APK build |
 | `contracts` | JSON validation of `contracts/openapi/quira.v1.json` |
 
-CI is authored but was **not executed** in this environment. The Flutter job is
-unverified: it may fail on formatting or analysis until the SDK has run against
-these sources. The Android runner is not needed for widget/unit tests, but it is
-required for an installable app. The gated PostgreSQL test needs a service
-container and `TEST_DATABASE_URL`; that CI configuration, a static UI prototype
-job and dependency/security scanning are not yet added (O-008/D7). They are
-Stage 1 work.
+CI is authored but was **not executed** in this environment. The PostgreSQL
+service configuration and the `QUIRA_REQUIRE_DATABASE_TESTS=1` guard are present,
+but no workflow run has passed. The Flutter job is also unverified until the SDK
+has run against these sources. Stage 1 remains incomplete until CI runs and its
+results are recorded.
 
 ---
 
@@ -382,7 +427,8 @@ A stage (or historical phase record) is complete only when:
 | API exits on database connection | PostgreSQL not running or URL wrong | `make db-up`; check the health check and credentials |
 | `/health/ready` returns 503 | No database configured or unreachable | Expected when running without PostgreSQL |
 | Migration checksum mismatch | An applied migration file was edited | Restore the original; write a new corrective migration |
-| Live PostgreSQL test says “ok” but did nothing | `TEST_DATABASE_URL` is unset | Set it to a disposable database; check the test output announces the skip |
+| Live PostgreSQL test says “ok” but did nothing | `TEST_DATABASE_URL` is unset | Set it to a disposable database; set `QUIRA_REQUIRE_DATABASE_TESTS=1` to turn the skip into a failure |
+| Native `initdb` fails with `shmget ... Input/output error` | PRoot does not provide the required SysV shared memory | Use a normal host/container or CI PostgreSQL service; PGlite execution is not a substitute for the native gate |
 | Flutter command not found | SDK absent or not on `PATH` | Install Flutter and add `flutter/bin` to `PATH` |
 | Android cannot reach local API | Wrong host | Use `10.0.2.2` from the emulator; LAN IP from a device |
 | Prototype UI check cannot launch Chromium | Browser cache removed | `npx playwright install chromium` |

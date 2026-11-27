@@ -5,7 +5,7 @@
 smaller than the eventual product; deferred concepts are named rather than
 approximated. Current implementation status, including integration and
 verification, is authoritative in [`README.md`](../../README.md).
-**Last reviewed:** 2026-11-19.
+**Last reviewed:** 2026-11-27.
 
 This document explains the educational entities, why they exist and how the
 modules depend on one another. Detailed relationships are in
@@ -60,11 +60,11 @@ dependencies, not services.
 | Contracts | `contracts.rs` | Versioned operational inputs, envelopes and version constants | HTTP or provider SDKs |
 | Shared primitives | `ids.rs`, `time.rs`, `provenance.rs`, `dimension.rs`, `error.rs` | Opaque IDs, UTC timestamps, provenance/validation, mastery-dimension vocabulary, domain errors | Educational policy |
 
-Not operationally implemented: AI orchestration and model adapters (undeclared
-design spike only), adaptive item selection, offline sync, analytics and
-identity. Their boundaries are reserved in
-[`ARCHITECTURE.md`](../../ARCHITECTURE.md) and must not be pre-empted by this
-model.
+Not operationally implemented: AI orchestration and model adapters (declared and
+mock-tested design spike, but no HTTP path, durable store or provider), adaptive
+item selection, offline sync, analytics and identity. Their boundaries are
+reserved in [`ARCHITECTURE.md`](../../ARCHITECTURE.md) and must not be pre-empted
+by this model.
 
 ### Dependency rule
 
@@ -224,10 +224,11 @@ Detailed transitions and preconditions are in
 12. Historical evidence, interpretations, mastery decisions and audit events are
     not overwritten.
 
-The Phase 2 record reports these invariants tested in
-`services/api/tests/educational_edge_cases.rs` and, where representable, enforced
-by PostgreSQL `CHECK` constraints. Stage 0 did not re-execute those tests or the
-migration.
+The invariants are tested in `services/api/tests/educational_edge_cases.rs` and,
+where representable, enforced by PostgreSQL `CHECK` constraints and deferred
+triggers. The nine edge-case tests passed on 2026-11-24. Both migrations and 17
+invariant cases passed under PGlite PostgreSQL 18.7; native PostgreSQL execution
+remains a gate.
 
 ---
 
@@ -284,10 +285,10 @@ smuggled in as untyped JSON fields.
 
 | Area | Status |
 | --- | --- |
-| Domain types and invariants | Implemented; the Phase 2 record reported 83 library tests. Not re-executed in Stage 0. |
-| PostgreSQL schema | Authored; never executed against PostgreSQL in this environment |
-| Read-only curriculum API | Implemented in source; Phase 2 test claim not re-executed in Stage 0 |
-| Live PostgreSQL repository | Implemented; gated test skips without `TEST_DATABASE_URL` |
+| Domain types and invariants | Implemented; 109 library tests passed on 2026-11-24 |
+| PostgreSQL schema | PGlite PostgreSQL 18.7 execution passed; native execution pending |
+| Read-only curriculum API | Implemented; library handler tests passed 2026-11-24 |
+| Live PostgreSQL repository | Implemented; gated test returned early without `TEST_DATABASE_URL` |
 | Learner/evidence/diagnosis/mastery HTTP APIs | Not implemented; blocked by the authentication decision |
 | SQLite schema v2 | Implemented in Dart; not analysed or executed because Flutter is absent |
 | AI contracts and provenance | Types implemented; no AI workflow or provider call |

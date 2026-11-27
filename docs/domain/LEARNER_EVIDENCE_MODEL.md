@@ -3,7 +3,7 @@
 **Status:** historical Phase 2 model. This is the educational record of record.
 Current implementation status, including integration and verification, is
 authoritative in [`README.md`](../../README.md).
-**Last reviewed:** 2026-11-19.
+**Last reviewed:** 2026-11-27.
 
 The evidence model exists to prevent three common failures:
 
@@ -307,8 +307,9 @@ context. See [`MASTERY_MODEL.md`](MASTERY_MODEL.md).
 | Insufficient evidence not mastered | Evaluator returns `insufficient_evidence`; no percentage |
 | Changed question does not alter historical assessment | Responses reference immutable question versions; new version supersedes |
 
-These are covered by tests in `services/api/tests/educational_edge_cases.rs`;
-the Phase 2 pass claim was not re-executed in Stage 0.
+These are covered by tests in `services/api/tests/educational_edge_cases.rs`; all
+nine passed on 2026-11-24. The PGlite invariant suite also exercises the
+corresponding database constraints.
 
 ---
 

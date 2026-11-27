@@ -1,11 +1,12 @@
 # AI Architecture — Quira
 
 **Status:** Existing design and implementation spike, intentionally deferred
-(2026-11-19). The adapter, experiment and orchestration modules are **not
-integrated** into the Rust build, have not been compiled or tested as a harness,
-and no provider call exists. This document describes design intent, not an
-operational subsystem. See [`README.md`](../../README.md) and
-[`ROADMAP.md`](../../ROADMAP.md) Stage 5.
+(2026-11-19; build reconciliation 2026-11-24). The adapter, experiment and
+orchestration modules are declared in the Rust build, compile and pass mock-only
+tests. The harness is **not integrated** into any HTTP path, has no durable
+experiment store, dataset or run, and makes no provider call. This document
+describes design intent and the current spike, not an operational subsystem. See
+[`README.md`](../../README.md) and [`ROADMAP.md`](../../ROADMAP.md) Stage 5.
 
 ## 1. Overview
 
@@ -19,11 +20,11 @@ The architecture consists of five interconnected capabilities:
 
 | # | Capability | Key Purpose |
 |---|---|---|
-| 1 | AI harness | Design intent: versioned experiment definitions, synthetic datasets, run records, comparison reporting. No experiment store implementation or dataset exists. |
-| 2 | Model adapters | Intended common interface (9 methods) for model providers; `MockAdapter` exists in an undeclared module; no provider adapter. |
-| 3 | Agent infrastructure | `AgentRef` struct in an undeclared module; foundation only. |
-| 4 | AI orchestration | Intended `orchestrate_task()` workflow; the module is undeclared and contains static compile/interface mismatches. |
-| 5 | Model selection & escalation | Design intent only; no routing or escalation path runs. |
+| 1 | AI harness | Versioned experiment definitions, synthetic datasets, run records, comparison reporting. An in-memory `ExperimentStore` exists; no durable store or dataset exists. |
+| 2 | Model adapters | Common interface (9 methods) for model providers; `MockAdapter` is declared and tested; no provider adapter. |
+| 3 | Agent infrastructure | `AgentRef` is declared and compiled; foundation only. |
+| 4 | AI orchestration | `orchestrate_task()` compiles and is covered by mock-only tests; no HTTP route or provider call. |
+| 5 | Model selection & escalation | Design intent and code paths only; no routing or escalation path runs in production. |
 
 ## 2. Core Design Principles
 
@@ -148,51 +149,45 @@ The architecture consists of five interconnected capabilities:
 
 ## 4. Verification Status
 
-**No AI harness verification was performed in Stage 0.** The Stage 0 environment
-had no Rust toolchain, and the adapter, experiment and orchestration modules are
-not declared in `services/api/src/ai/mod.rs`. Historical claims that the harness
-was compiled or that its tests passed are not reproducible and are withdrawn.
+The modules were reconciled with the build on 2026-11-24. `cargo check --locked
+--all-targets` and `cargo test --locked` passed with Rust 1.100.0. The AI modules
+contain 22 test attributes, included in the 109 passing library tests. These are
+mock-only tests: no test resolves a provider URL or sends learner data.
 
 | Claim | Current status |
 | --- | --- |
-| Harness modules compiled | **Not established.** `adapter.rs`, `experiment.rs` and `orchestration.rs` are undeclared. |
-| `cargo test` AI results | **Not run in Stage 0.** No AI harness test result is currently verified. |
-| MockAdapter workflow tests | **Not run.** The orchestration tests are outside the compiled module tree. |
-| Live provider behaviour | **Absent.** No provider adapter exists. |
+| Harness modules compiled | **Yes.** `adapter.rs`, `experiment.rs` and `orchestration.rs` are declared in `ai/mod.rs`. |
+| `cargo test` AI results | **Passed as part of 109 library tests**; mock-only. |
+| MockAdapter workflow tests | **Executed and passed.** |
+| Live provider behaviour | **Absent.** No provider adapter exists; no network call is made. |
 
-**Unverified items:**
-- Static inspection found likely compile and interface errors in the orphaned
-  modules, including missing imports, missing re-exports, a nonexistent
-  `AdapterCapabilities::get`, history-type mismatch, unawaited escalation check
-  and a nonexistent `crate::ai::provenance` path.
-- PostgreSQL migration never executed against a live server.
+**Unverified or incomplete items:**
+- No durable experiment store, dataset, prompt set, evaluation report or provider
+  call exists. The only store is in-memory.
+- Native PostgreSQL migration and the gated database test have not executed.
 - Flutter/Dart SDK absent; no Flutter/Dart tests run.
 - Authentication O-002/D3 open; no learner endpoints exposed.
-- No experiment store, dataset, prompt set, evaluation report or provider call
-  exists.
+- O-006 AI data handling remains open; no live provider may receive learner data.
 
 ## 5. Known Limitations
 
-1. PostgreSQL migration (`20261030000200_domain_foundation.sql`) has never run
-   against a live PostgreSQL server. Constraints, triggers, and views are unverified.
+1. Native PostgreSQL migration (`20261030000200_domain_foundation.sql`) has not
+   run against a native server. PGlite execution covers DDL and triggers only.
 2. Flutter/Dart SDK absent; Dart code not compiled, analysed, formatted or tested.
 3. Authentication O-002/D3 open; no AI data path or learner data exists.
-4. No AI model provider has been contacted or verified. `MockAdapter` exists in
-   an undeclared module; provider capabilities and pricing are not verified.
+4. No AI model provider has been contacted or verified. `MockAdapter` is the only
+   adapter; provider capabilities and pricing are not verified.
 5. Full evaluation programme deliberately deferred (8 items).
-6. The harness modules are orphaned from the build; none of their code is
-   operational. The spike is preserved for Stage 5 and must not be treated as a
-   working subsystem.
+6. The harness is compiled and testable but not operational: no HTTP integration,
+   durable persistence or evaluation run. It is preserved for Stage 5.
 
 ## 6. To Support Stage 5 (after the MVP)
 
 - Resolve O-002/D3 (authentication/authorization) before learner data exists.
 - Resolve O-006 (AI provider data handling and retention) before any live call.
 - Resolve D10/O-007 (deployment platform) before production operation.
-- Reconcile and declare the orphaned modules; fix their compile and interface
-  errors.
-- Implement the experiment store, datasets, prompts and mock-only evaluation.
-- Execute PostgreSQL migration against a disposable database.
+- Add durable experiment persistence, datasets, prompts and mock-only evaluation.
+- Execute the migration and gated tests against disposable native PostgreSQL.
 - Create concrete provider adapters only after O-006, without changing domain
   logic.
 

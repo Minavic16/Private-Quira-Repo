@@ -1,8 +1,10 @@
 # Quira — Roadmap
 
-**Status:** Stage 0 documentation truth reset performed on 2026-11-19. No later
-stage has started. This roadmap is the approved MVP-first sequence; current
-implementation status is in [`README.md`](README.md), decisions in
+**Status:** Stage 0 complete on 2026-11-19 (commit `e1bf338`). Stage 1 is in
+progress as of 2026-11-27 and is partially verified; it is not complete. This
+roadmap is the approved MVP-first sequence; current implementation status is in
+[`README.md`](README.md), engineering evidence in
+[`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md), decisions in
 [`DECISIONS.md`](DECISIONS.md), and design in
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
@@ -36,7 +38,8 @@ Rules:
 5. **One vertical slice before breadth.** One verified learner journey is worth
    more than several partial subsystems.
 6. **AI after the production MVP.** The existing AI harness is a deferred design
-   spike, preserved but not integrated.
+   spike, preserved and compile-tested but not integrated into the production
+   request path.
 7. **Every stage has an exit gate with evidence.** No stage is complete because
    files or interfaces exist.
 
@@ -50,16 +53,16 @@ Its exact acceptance criteria are a Stage 2 decision.
 
 | Stage | Name | Status | Exit condition |
 | --- | --- | --- | --- |
-| 0 | Truth reset | Documentation reconciled; review pending | Status documents agree; implemented, integrated, verified, designed, deferred and blocked work are distinguished; open decisions are explicit; reviewed documents contain no unsupported completion claim |
-| 1 | Reproducible engineering baseline | **Not started** | Pinned toolchains; Rust, Flutter, Node and PostgreSQL checks executed with captured logs; migrations applied to a disposable database; Flutter checks pass; CI runs PostgreSQL-backed verification, the static UI checks and dependency/security scanning |
+| 0 | Truth reset | **Complete** — documentation reconciled and committed | Status documents agree; implemented, integrated, verified, designed, deferred and blocked work are distinguished; open decisions are explicit; reviewed documents contain no unsupported completion claim |
+| 1 | Reproducible engineering baseline | **In progress — partial** — Rust, prototypes, PGlite migration/invariants and CI definition executed/authored; Flutter, native PostgreSQL and CI run remain blocked | Pinned toolchains; Rust, Flutter, Node and PostgreSQL checks executed with captured logs; migrations applied to a disposable native database; Flutter checks pass; CI runs PostgreSQL-backed verification, the static UI checks and dependency/security scanning |
 | 2 | Product and architecture decisions | **Not started** | MVP acceptance criteria, authentication/ownership, curriculum source and licensing, AI data handling, CI requirements, Android identity/signing and deployment strategy recorded as decisions |
-| 3 | Production MVP vertical slice | **Not started** — blocked by D3, D5 and D6 | One learner can onboard, use real curriculum, start a session, submit an answer, have evidence recorded, and view progress backed by the real database |
+| 3 | Production MVP vertical slice | **Not started** — blocked by D3 and D6; database hardening authored but not native-verified | One learner can onboard, use real curriculum, start a session, submit an answer, have evidence recorded, and view progress backed by the real database |
 | 4 | Flutter product completion | **Not started** | Installable release candidate on a physical Android device, with offline operation, retry/conflict handling, accessibility and release signing verified |
-| 5 | AI harness revival | **Deferred** by D4 | Reproducible mock-only experiments run against versioned contracts and datasets; no live learner data used before approval |
+| 5 | AI harness revival | **Deferred** by D4 — modules now compile and mock tests pass, but no datasets or provider | Reproducible mock-only experiments run against versioned contracts and datasets; no live learner data used before approval |
 | 6 | Production readiness | **Not started** — blocked by D10 and Stage 3–4 | Production readiness review passed; staging deployment, rollback and restore demonstrated |
 
-Only Stage 0 documentation work has been performed. The other statuses must not
-be read as progress claims.
+Only Stage 0 is complete. Stage 1 has produced partial evidence. The other
+statuses must not be read as progress claims.
 
 ---
 
@@ -96,7 +99,8 @@ deferred, and what is blocked by a decision.
 
 **Exit evidence:** the documentation diff for this change set and the Stage 0
 report written outside the repository. Stage 0 does not certify any build, test,
-migration or deployment.
+migration or deployment. The reset was committed as
+`e1bf338 docs: complete Stage 0 truth reset`; no push occurred.
 
 ---
 
@@ -118,8 +122,8 @@ learner functionality.
      `cargo clippy --all-targets -- -D warnings`, and `cargo test`.
    - Record the actual test counts and any failures. Reconcile the historical
      83/93/94 discrepancy from output, not from documentation.
-   - Resolve the `Cargo.toml` `0.3.0` versus OpenAPI `0.2.0` version drift and
-     update the contract test accordingly.
+   - Resolve the OpenAPI/Cargo version drift and update the contract test
+     accordingly. This was completed at `0.3.0`.
 
 3. **PostgreSQL verification**
    - Start a disposable PostgreSQL instance.
@@ -128,8 +132,9 @@ learner functionality.
    - Verify constraints, triggers, views and the curriculum repository against
      real rows.
    - Record the four NULL-bypassable checks and the mastery/diagnosis integrity
-     findings as behavioral tests that must fail before the fix and pass after
-     it. Do not mark them fixed in this stage.
+     findings as behavioral tests. The approved D5 hardening was applied to the
+     unapplied migration and verified under PGlite; native PostgreSQL
+     verification remains required before the gate closes.
 
 4. **Flutter verification**
    - Run `flutter pub get`, formatting, `flutter analyze` and `flutter test`.
@@ -154,9 +159,42 @@ environment with captured logs; the migration applies cleanly; Flutter checks
 pass or their failures are recorded; CI runs PostgreSQL-backed verification and
 the static UI checks; no check passes only because it skipped.
 
-**Blocked in the current environment:** no Rust/Cargo, Flutter/Dart, Node/npm,
-PostgreSQL/psql, Docker/Podman, JDK or Android SDK is installed. Stage 1 cannot
-be executed or claimed here.
+**Blocked in the current environment:** the host is an Ubuntu 24.04
+PRoot/Android aarch64 environment. Native PostgreSQL cannot initialize because
+`shmget` fails, and Flutter/Dart and the Android SDK are absent. PGlite 0.5.17
+(PostgreSQL 18.7 WASM) was used to execute the migrations and invariants, but it
+does not satisfy the native `tokio-postgres` gate. CI was authored and has not
+run.
+
+**Work executed on 2026-11-24 to 2026-11-26 (partial):**
+
+- Installed Rust 1.100.0 with rustfmt and Clippy, Python 3.13 with `pypdf`, and
+  Node 24.18.0 in an external tool directory.
+- Passed `cargo fmt`, `cargo check --locked --all-targets`,
+  `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`
+  (126 non-database tests; the database test returned early).
+- Applied both migrations and 19 invariant cases under PGlite PostgreSQL 18.7.
+- The repository owner reported manually verifying the PostgreSQL database on
+  2026-11-27; commands and outputs were not captured in the repository.
+- Passed React typecheck, 40/40 tests and production build; passed 32/32 static
+  UI tests; both `npm audit` runs found 0 vulnerabilities.
+- Passed `cargo audit` with 0 vulnerabilities after updating `ctutils` 0.4.2 →
+  0.4.4 for RUSTSEC-2026-0385; raised the declared MSRV to Rust 1.87 and re-ran
+  the Rust gate.
+- Passed `make verify` end to end, covering the Rust checks/tests, React and
+  static UI suites and OpenAPI JSON validation.
+- Smoke-tested the API process without a database: live/meta 200, ready and
+  curriculum 503, malformed UUID 400, unknown path 404, request ID preserved.
+- Added PostgreSQL service/migration/test gating, static UI and dependency-audit
+  jobs to CI, plus Rust and Node toolchain pins.
+- Aligned Flutter/Dart constraints with the lockfile and CI.
+- Resolved OpenAPI/Cargo version drift at `0.3.0` with a contract assertion.
+- Reconciled the AI modules with the build; mock tests pass, provider work
+  remains deferred.
+
+**Still required for Stage 1 exit:** execute Flutter format/analyze/test and an
+Android build with SDKs; execute migrations and the gated contract test against
+a disposable native PostgreSQL instance; run the CI workflow and capture results.
 
 ---
 
@@ -199,7 +237,8 @@ and a real database.
 2. Authentication and learner ownership enforcement per the Stage 2 decision.
 3. Learner, session, response and evidence APIs with ownership filters and
    idempotent writes.
-4. Database hardening before writes:
+4. Database hardening before writes (authored and PGlite-tested; native
+   PostgreSQL verification pending):
    - fix the four NULL-bypassable `CHECK` constraints;
    - bind mastery status, dimensions, criteria and evidence to the correct
      learner and objective;
@@ -251,10 +290,12 @@ HTTP, auth or sync client.
 
 **Expected work**
 
-1. Reconcile the orphaned modules with `ai/mod.rs`; resolve the static compile
-   and interface errors.
-2. Declare the modules in the build only when they compile and their tests run.
-3. Implement the missing `ExperimentStore` and persistence path.
+1. **Completed:** reconcile the previously orphaned modules with `ai/mod.rs` and
+   resolve the static compile and interface errors.
+2. **Completed:** declare the modules in the build only when they compile and
+   their tests run.
+3. Implement the missing `ExperimentStore` and persistence path. A validated
+   in-memory store exists; durable persistence does not.
 4. Define explicit, versioned contracts and schemas for the intended workloads
    rather than relying on a generic envelope.
 5. Add evaluation datasets, prompts, rubrics and mock-only execution.
@@ -268,8 +309,10 @@ reproducibly, datasets and reports are versioned, and no live learner data is
 sent to a provider without an approved data-handling decision.
 
 **Current state:** deferred. `adapter.rs`, `experiment.rs` and
-`orchestration.rs` are orphaned; `evals/README.md` is an empty placeholder; there
-is no experiment store, dataset or live provider. The code is preserved, not
+`orchestration.rs` are declared and compile; mock-only tests pass as part of the
+109 library tests; an in-memory experiment store exists. `evals/README.md`
+remains a placeholder; there is no durable experiment store, dataset, prompt set,
+evaluation report or live provider. The code is preserved and testable, not
 operational.
 
 ---
@@ -304,11 +347,11 @@ deployment, backup, monitoring stack or platform decision.
 
 | Risk or dependency | Gate |
 | --- | --- |
-| Toolchains absent | Stage 1 cannot be claimed until Rust, Flutter, Node, PostgreSQL and a container runtime are available and checks have executed |
-| PostgreSQL migration unexecuted | No database claim is accepted until migrations and behavioral tests run against disposable PostgreSQL |
+| Toolchains partially available | Stage 1 cannot be completed until Flutter/Dart and Android SDK checks run; Rust and Node checks have executed |
+| Native PostgreSQL unavailable | No database claim is accepted until migrations and behavioral tests run against disposable native PostgreSQL; PGlite execution is supporting evidence only |
 | Authentication undecided | No learner endpoint may be exposed before D3, even as a stub |
 | Curriculum licensing and seed undecided | No production content import or official-alignment claim before D6 |
-| Database integrity gaps | No learner write API before the Stage 3 hardening gate (D5) |
+| Database hardening unverified on target engine | No learner write API before the hardening migration passes the native PostgreSQL gate |
 | Android identity/signing unresolved | No release candidate or store build before D9 |
 | Deployment platform unselected | No staging or production claim before D10 |
 | AI harness deferred | No AI work before Stage 5; no live provider before O-006 |
@@ -320,10 +363,12 @@ deployment, backup, monitoring stack or platform decision.
 
 ## 11. Current recommendation
 
-Proceed through Stage 0 review, then Stage 1 in a capable environment. Do not
-start Stage 3 until Stage 2 has resolved authentication, curriculum licensing and
-the MVP acceptance criteria. Do not start Stage 5 before the MVP is working.
+Finish Stage 1 in a capable environment: install Flutter 3.44+ and an Android SDK,
+run the Flutter and Android checks, run the migrations and gated test against a
+disposable native PostgreSQL instance, and execute the CI workflow. Capture the
+actual results and update the status documents.
 
-The immediate next action after Stage 0 approval is to establish the reproducible
-baseline, not to add features. Do not treat the existing AI harness, the domain
-schema, the Flutter screens or either prototype as evidence that the MVP exists.
+Do not start Stage 3 until Stage 2 has resolved authentication, curriculum
+licensing and the MVP acceptance criteria. Do not start Stage 5 before the MVP is
+working. Do not treat the existing AI harness, the domain schema, the Flutter
+screens or either prototype as evidence that the MVP exists.

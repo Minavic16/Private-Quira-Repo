@@ -1,7 +1,8 @@
 # AI Contracts — Quira
 
 **Status:** Existing design and implementation spike, intentionally deferred
-(2026-11-19). The contract constants and generic envelope exist in
+(2026-11-19; compilation verification 2026-11-24). The contract constants and
+generic envelope exist in
 `services/api/src/domain/contracts.rs`, but there are **no three explicit
 workload schemas** and no integrated orchestration. This document describes
 intended contracts, not verified execution. See [`README.md`](../../README.md)
@@ -198,14 +199,13 @@ flag this via the outcome/confidence fields, not the contract.
 
 ## 6. Verification Status
 
-**No contract/orchestration verification was performed in Stage 0.** The
-contract constants and envelope types live in a declared domain module, but no
-AI workload contract execution exists.
+Contract constants and envelope types compile; the crate's mock-only tests passed
+on 2026-11-24. No AI workload contract execution exists.
 
 | Check | Current status |
 |---|---|
-| `cargo check` / `cargo test` | **Not run in Stage 0**; no Rust toolchain |
-| Contract envelope tests | Historical claim only; not re-executed |
+| `cargo check` / `cargo test` | **Passed** with Rust 1.100.0 |
+| Contract envelope tests | Passed within the 109 library tests; mock-only |
 | Three workload schemas | **Not implemented**; version constants and a generic envelope exist |
 | Live model calls | 0 (no provider adapter) |
 | Provider-agnostic constants | Present (6 version constants; no model IDs) |

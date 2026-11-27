@@ -4,7 +4,7 @@
 contracts exist in source; learner-facing mutation contracts exist as domain
 inputs but are not exposed over HTTP. Current implementation status, including
 integration and verification, is authoritative in [`README.md`](../../README.md).
-**Last reviewed:** 2026-11-19.
+**Last reviewed:** 2026-11-27.
 
 This document describes what the software accepts and produces, how invalid or
 uncertain results are represented, and how contracts are versioned. Educational
@@ -51,8 +51,9 @@ Rules:
   tolerant. Breaking changes require a new version.
 - Historical records keep the version they were created with. A new contract does
   not retroactively rewrite them.
-- The OpenAPI document uses `0.2.0` for Phase 2 and `/api/v1` for the HTTP major
-  version.
+- The OpenAPI document uses `0.3.0` for Phase 2 and `/api/v1` for the HTTP major
+  version. A contract test asserts that the OpenAPI version matches
+  `CARGO_PKG_VERSION`.
 
 ---
 
@@ -395,19 +396,19 @@ current tree.
 
 ## 10. Test coverage
 
-Results are the Phase 2 report; **Stage 0 did not re-execute them**.
+Results executed on 2026-11-24 with Rust 1.100.0.
 
-| Area | Test location | Reported result |
+| Area | Test location | Result |
 | --- | --- | --- |
-| Domain constructors and transitions | `src/domain/*` unit tests | 83 pass |
+| Domain constructors and transitions | `src/domain/*` and other library unit tests | 109 pass |
 | Seven educational edge cases (nine tests) | `tests/educational_edge_cases.rs` | 9 pass |
-| Migration surface, append-only triggers, educational CHECKs, OpenAPI | `tests/contract_surface.rs` | 6 pass |
-| Live PostgreSQL constraints | `tests/postgres_contract.rs` | 1 gated test skips without `TEST_DATABASE_URL` |
+| Migration surface, append-only triggers, educational CHECKs, OpenAPI | `tests/contract_surface.rs` | 8 pass |
+| Live PostgreSQL constraints | `tests/postgres_contract.rs` | 1 gated test returned early without `TEST_DATABASE_URL` |
 | Curriculum HTTP handlers and errors | `src/http/curriculum.rs` tests | Included in library tests |
 
-The live database test is **not** evidence that the migration has run in this
-environment. PostgreSQL and Docker are absent. Flutter tests are authored but
-unrun. The Phase 2 record states these limits explicitly.
+The live database test is **not** evidence that the migration has run on native
+PostgreSQL. PGlite PostgreSQL 18.7 executed both migrations and 19 invariant
+cases, but the native gate remains open. Flutter tests are authored but unrun.
 
 ---
 
