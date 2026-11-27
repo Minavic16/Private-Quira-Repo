@@ -1,129 +1,109 @@
 //! AI orchestration and model selection.
 //!
-//! The orchestration component is responsible for receiving a defined AI task,
-//! identifying the required contract, obtaining permitted context, selecting an
-//! appropriate model or agent, constructing the execution request, invoking the
-//! selected adapter, validating the response, handling retries and failures and
-//! returning a structured result with provenance.
+//! The orchestration component receives a defined AI task, resolves its
+//! contract, verifies adapter capabilities, invokes the adapter, validates the
+//! structural shape of the output and returns a structured result with
+//! provenance and cost metadata.
 //!
-//! Model selection is task-specific: a model that performs well at response
-//! interpretation may not be the best model for diagnosing misconceptions or
-//! generating instructional explanations. Configurable model assignments allow
-//! different responsibilities to use different capabilities without hardcoding
-//! all assignments into application logic.
+//! Escalation remains an educational-policy concern and is not implemented
+//! here. The module is provider-independent and is not exposed over HTTP.
 
-use crate::ai::{
-    AdapterError, AdapterErrorKind, AiError, ConfigurationRef, AdapterCapabilities,
-    ExperimentEvaluation, ExperimentValidation, ExperimentRun, ExperimentValidation,
-    MockAdapter, ModelAdapter, TokenUsage,
-};
+use std::collections::BTreeMap;
+use std::time::Instant;
 
-/// Receive a defined AI task and coordinate its execution.
+use serde_json::{Map, Value};
+
+use crate::ai::{AdapterCapabilities, AdapterResponse, AiError, ModelAdapter};
+use crate::domain::provenance::Provenance;
+
+/// Execute one AI task through a provider-independent adapter.
 ///
-/// The caller provides:
-/// - The AI task description.
-/// - The required contract version.
-/// - Permitted context (learner evidence, question, rubric, etc.).
-/// - Available models/agents.
-///
-/// The orchestration returns a structured result with provenance, or an error
-/// if the task cannot be completed within the configured limits.
-pub async fn orchestrate_task<
-    A: ModelAdapter,
-> (
+/// The caller supplies the task description, an optional explicit contract
+/// version and a JSON input containing at least `prompt`. The result contains
+/// the generated text, token usage, latency, structural validation and, when
+/// known, estimated cost. It is a value object, not a learner-facing decision.
+pub async fn orchestrate_task<A: ModelAdapter>(
     adapter: &A,
     task: &str,
     contract_version: &str,
-    input: &serde_json::Value,
-) -> Result<serde_json::Value, AiError> {
-    // Step 1: Identify the required contract from the task description.
-    // The contract identifier is derived from the task type; the caller is
-    // responsible for mapping task names to contract versions.
+    input: &Value,
+) -> Result<Value, AiError> {
     let effective_contract = resolve_contract_version(task, contract_version);
+    let capabilities = adapter.capabilities();
+    verify_capabilities(task, &capabilities, adapter.provider())?;
 
-    // Step 2: Verify the adapter has the capabilities needed for this task.
-    let caps = adapter.capabilities();
-    let required = required_capabilities(task);
-    for (cap_name, required_bool) in &required {
-        if *required_bool && !caps.get(cap_name).unwrap_or(&false) {
-            return Err(AiError::UnsupportedCapability(format!(
-                "task '{}' requires capability '{}', but adapter '{}' does not support it",
-                task, cap_name, adapter.provider()
-            )));
-        }
-    }
+    let prompt = input
+        .get("prompt")
+        .and_then(Value::as_str)
+        .ok_or_else(|| AiError::InvalidInput("input.prompt must be a string".to_owned()))?;
+    let history = parse_history(input)?;
+    let history_refs: Vec<(&str, Option<&str>)> = history
+        .iter()
+        .map(|(role, content)| (role.as_str(), content.as_deref()))
+        .collect();
+    let max_tokens = input
+        .get("max_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(512)
+        .min(u64::from(u32::MAX)) as u32;
 
-    // Step 3: Build the model request using the adapter.
-    let temperature = adapter.capabilities().confidence.then_some(0.7).flatten();
-    let request = adapter.build_request(
-        &input["prompt"]
-            .as_str()
-            .unwrap_or(""),
-        &input.get("history").and_then(|h| h.as_array()).cloned().unwrap_or_default(),
-        temperature,
-        input["max_tokens"].as_u64().unwrap_or(512) as u32,
-    ).await?;
+    let request = adapter
+        .build_request(
+            prompt,
+            &history_refs,
+            capabilities.confidence.then_some(0.7),
+            max_tokens,
+        )
+        .await?;
 
-    // Step 4: Execute the request.
-    let start = std::time::Instant::now();
-    let raw_response = adapter.execute(&request).await?;
-    let latency_ms = start.elapsed().as_millis() as u64;
+    let started = Instant::now();
+    let raw_response = adapter
+        .execute(&request)
+        .await
+        .map_err(|(error, adapter_error)| translate_provider_error(error, adapter_error))?;
+    let latency_ms = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
 
-    // Step 5: Parse the response.
-    let parse_result = adapter.parse_response(&raw_response.text).await;
-    let response = match parse_result {
-        Ok(r) => r,
-        Err((err, adapter_err)) => {
-            // Translate provider errors into infrastructure errors.
-            return Err(translate_provider_error(err, adapter_err, adapter));
-        }
-    };
+    let response = adapter
+        .parse_response(&raw_response.text)
+        .await
+        .map_err(|(error, adapter_error)| translate_provider_error(error, adapter_error))?;
 
-    // Step 6: Validate the output against the contract.
     let validation = validate_against_contract(
         &response,
         &effective_contract,
         adapter.provider(),
         adapter.model(),
     );
-
-    // Step 7: Check for escalation conditions.
-    let needs_escalation = should_escalate(
-        &response,
-        &validation,
-        adapter.is_retryable_error,
-    );
-
-    let (final_response, escalation) = if needs_escalation {
-        // Escalate to a stronger model, a human or a different workflow.
-        escalate_task(adapter, &response, &validation, task).await?
-    } else {
-        (response, None)
-    };
-
-    // Step 8: Record token usage and estimated cost.
     let token_usage = response.usage;
     let estimated_cost = adapter.estimate_cost(token_usage);
 
-    // Step 9: Return the structured result.
-    let mut output = serde_json::Map::new();
-    output.insert("text".to_owned(), serde_json::Value::String(response.text));
-    output.insert("usage".to_owned(), serde_json::to_value(&token_usage).unwrap_or(serde_json::Value::Null));
-    output.insert("latency_ms".to_owned(), serde_json::Value::Number(serde_json::Number::from(latency_ms)));
-    output.insert("validation".to_owned(), serde_json::to_value(&validation).unwrap());
-    if let Some(esc) = &escalation {
-        output.insert("escalation".to_owned(), serde_json::to_value(esc).unwrap());
-    }
+    let mut output = Map::new();
+    output.insert("text".to_owned(), Value::String(response.text));
+    output.insert(
+        "usage".to_owned(),
+        serde_json::to_value(token_usage).unwrap_or(Value::Null),
+    );
+    output.insert("latency_ms".to_owned(), Value::from(latency_ms));
+    output.insert(
+        "validation".to_owned(),
+        serde_json::to_value(&validation).unwrap_or(Value::Null),
+    );
     if let Some(cost) = estimated_cost {
-        output.insert("estimated_cost_usd".to_owned(), serde_json::Value::Number(serde_json::Number::from(cost)));
+        output.insert("estimated_cost_usd".to_owned(), Value::from(cost));
     }
 
-    Ok(serde_json::Value::Object(output))
+    Ok(Value::Object(output))
 }
 
 /// Resolve the contract version appropriate for the given task.
+///
+/// An explicit version wins over keyword inference so a caller can pin a
+/// contract without depending on task prose.
 fn resolve_contract_version(task: &str, explicit: &str) -> String {
-    // Map task categories to contract versions.
+    if !explicit.trim().is_empty() {
+        return explicit.to_owned();
+    }
+
     let task_lower = task.to_lowercase();
     if task_lower.contains("interpret") || task_lower.contains("interpretation") {
         return "quira.ai.interpretation.v1".to_owned();
@@ -134,139 +114,170 @@ fn resolve_contract_version(task: &str, explicit: &str) -> String {
     if task_lower.contains("question") || task_lower.contains("followup") {
         return "quira.assessment.v1".to_owned();
     }
-    // Default to the explicit contract or the domain contract.
-    if !explicit.is_empty() {
-        explicit.to_owned()
-    } else {
-        "quira.domain.v1".to_owned()
-    }
+    "quira.domain.v1".to_owned()
 }
 
 /// Determine which capabilities are required for a given task type.
 fn required_capabilities(task: &str) -> BTreeMap<String, bool> {
     let task_lower = task.to_lowercase();
     let mut required = BTreeMap::new();
-    // Every task needs at least basic text output capability.
     required.insert("structured_outputs".to_owned(), true);
-    if task_lower.contains("misconception") || task_lower.contains("diagnose") {
+    if task_lower.contains("misconception")
+        || task_lower.contains("diagnose")
+        || task_lower.contains("interpret")
+    {
         required.insert("confidence".to_owned(), true);
     }
     if task_lower.contains("followup") || task_lower.contains("question") {
         required.insert("tool_calling".to_owned(), true);
     }
-    if task_lower.contains("interpret") {
-        required.insert("confidence".to_owned(), true);
-    }
     required
 }
 
-/// Validate the model's output against the declared contract.
+fn verify_capabilities(
+    task: &str,
+    capabilities: &AdapterCapabilities,
+    provider: &str,
+) -> Result<(), AiError> {
+    for (name, required) in required_capabilities(task) {
+        if !required {
+            continue;
+        }
+        let supported = match name.as_str() {
+            "structured_outputs" => capabilities.structured_outputs,
+            "tool_calling" => capabilities.tool_calling,
+            "confidence" => capabilities.confidence,
+            _ => false,
+        };
+        if !supported {
+            return Err(AiError::UnsupportedCapability(format!(
+                "task '{task}' requires capability '{name}', but adapter '{provider}' does not support it"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn parse_history(input: &Value) -> Result<Vec<(String, Option<String>)>, AiError> {
+    let Some(history) = input.get("history") else {
+        return Ok(Vec::new());
+    };
+    let entries = history
+        .as_array()
+        .ok_or_else(|| AiError::InvalidInput("input.history must be an array".to_owned()))?;
+
+    let mut parsed = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if let Some(pair) = entry.as_array() {
+            if pair.len() != 2 {
+                return Err(AiError::InvalidInput(
+                    "history array entries must be [role, content] pairs".to_owned(),
+                ));
+            }
+            let role = pair[0]
+                .as_str()
+                .ok_or_else(|| AiError::InvalidInput("history role must be a string".to_owned()))?;
+            let content = match &pair[1] {
+                Value::Null => None,
+                Value::String(value) => Some(value.clone()),
+                _ => {
+                    return Err(AiError::InvalidInput(
+                        "history content must be a string or null".to_owned(),
+                    ));
+                }
+            };
+            parsed.push((role.to_owned(), content));
+        } else if let Some(object) = entry.as_object() {
+            let role = object.get("role").and_then(Value::as_str).ok_or_else(|| {
+                AiError::InvalidInput("history object requires a string role".to_owned())
+            })?;
+            let content = match object.get("content") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(value)) => Some(value.clone()),
+                Some(_) => {
+                    return Err(AiError::InvalidInput(
+                        "history content must be a string or null".to_owned(),
+                    ));
+                }
+            };
+            parsed.push((role.to_owned(), content));
+        } else {
+            return Err(AiError::InvalidInput(
+                "history entries must be objects or [role, content] pairs".to_owned(),
+            ));
+        }
+    }
+    Ok(parsed)
+}
+
+/// Validate the structural shape of a model response against its contract.
+///
+/// This is not an educational judgement. A response can satisfy every
+/// structural check and still be wrong; educational validation belongs to the
+/// domain layer and human review.
 fn validate_against_contract(
     response: &AdapterResponse,
     contract_version: &str,
     provider: &str,
     model: &str,
-) -> ExperimentValidation {
+) -> crate::ai::ExperimentValidation {
     let mut warnings = Vec::new();
-    let mut contract_passed = true;
-    let mut adherence = true;
+    let has_text = !response.text.trim().is_empty();
+    let has_contract = !contract_version.trim().is_empty();
 
-    // Structural check: the response must have text and usage.
-    if response.text.is_empty() {
-        contract_passed = false;
+    if !has_text {
         warnings.push("empty response text".to_owned());
     }
-
-    // Provenance check: every AI-origin output must carry provider/model identity.
-    // (The provenance is captured by the caller; here we just note the contract version.)
-    if contract_version.is_empty() {
+    if !has_contract {
         warnings.push("no contract version specified".to_owned());
-        adherence = false;
+    }
+    if provider.trim().is_empty() || model.trim().is_empty() {
+        warnings.push("provider or model identity is missing".to_owned());
     }
 
-    ExperimentValidation {
-        contract_passed,
-        contract_adherence: adherence,
-        provenance: None, // provenance is injected by the caller / persistence layer
+    let provenance = has_contract
+        .then(|| {
+            Provenance::ai(
+                provider.to_owned(),
+                model.to_owned(),
+                contract_version.to_owned(),
+                None,
+                crate::ai::time::now_rfc3339(),
+            )
+            .ok()
+        })
+        .flatten();
+
+    crate::ai::ExperimentValidation {
+        contract_passed: has_text && has_contract,
+        contract_adherence: has_contract,
+        provenance,
         warnings,
     }
 }
 
-/// Determine whether the output should be escalated to a different model/agent
-/// or to a human reviewer.
-async fn should_escalate(
-    _response: &AdapterResponse,
-    _validation: &ExperimentValidation,
-    _is_retryable: impl Fn(&AiError) -> bool,
-) -> bool {
-    // In Phase 3, escalation is conceptual: the infrastructure records the
-    // conditions under which escalation should occur. The actual escalation
-    // decision and target are determined by the educational policy, not the
-    // router. Returning false keeps the default behaviour: no auto-escalation.
-    false
-}
-
-/// Escalate a task to a different model, agent or human reviewer.
-///
-/// The caller (educational policy) determines the escalation target and what
-/// conditions trigger it. This function provides the mechanical foundation:
-/// build a new request, invoke the target, capture the output and return it
-/// alongside provenance.
-async fn escalate_task<
-    A: ModelAdapter,
->(
-    adapter: &A,
-    previous_output: &AdapterResponse,
-    validation: &ExperimentValidation,
-    task: &str,
-) -> Result<(AdapterResponse, EscalationRecord), AiError> {
-    // For Phase 3, escalation is primarily a policy decision. This function
-    // provides the mechanical path: if a stronger model is available, try it.
-    // The caller must configure which model is the escalation target.
-
-    // In a real deployment, the orchestration would look up an escalation
-    // configuration (e.g. "escalate to claude-opus-5-5 if confidence < 0.5"
-    // or "escalate to human if two consecutive contract violations").
-
-    // For now, record that escalation was requested but no escalation target
-    // is configured, and return the original output with an escalation marker.
-    let record = EscalationRecord {
-        reason: format!("escalation requested for task '{}' but no escalation target configured", task),
-        target: "none_configured".to_owned(),
-        subsequent_output: Some(serde_json::to_value(previous_output).unwrap()),
-        final_decision: None,
-        additional_cost_usd: None,
-        additional_latency_ms: None,
-    };
-
-    // Return the previous output as-is, with the escalation record.
-    Ok((previous_output.clone(), record))
-}
-
 /// Translate a provider-level error into Quira infrastructure errors.
-fn translate_provider_error(
-    err: AiError,
-    adapter_err: AdapterError,
-    _adapter: &dyn ModelAdapter,
-) -> AiError {
-    // Map common provider errors to stable infrastructure codes.
-    // The adapter error kind already classifies retryability; we just propagate.
-    if adapter_err.http_status == Some(429) {
+fn translate_provider_error(error: AiError, adapter_error: crate::ai::AdapterError) -> AiError {
+    if adapter_error.http_status == Some(429) {
         AiError::BudgetExceeded("rate limit exceeded during provider call".to_owned())
-    } else if adapter_err.kind == AdapterErrorKind::ContextLengthExceeded {
+    } else if adapter_error.kind == crate::ai::AdapterErrorKind::ContextLengthExceeded {
         AiError::InvalidInput("response exceeds model context window".to_owned())
     } else {
-        AiError::Adapter(adapter_err)
+        match error {
+            AiError::Adapter(_) => AiError::Adapter(adapter_error),
+            other => other,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::{MockAdapter, TokenUsage};
 
     #[test]
     fn resolve_contract_version_interpretation() {
-        let version = resolve_contract_version("interpret student response", "v1");
+        let version = resolve_contract_version("interpret student response", "");
         assert_eq!(version, "quira.ai.interpretation.v1");
     }
 
@@ -277,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_contract_version_explicit_priority() {
+    fn explicit_contract_version_wins() {
         let version = resolve_contract_version("diagnose misconception", "quira.custom.v1");
         assert_eq!(version, "quira.custom.v1");
     }
@@ -303,8 +314,70 @@ mod tests {
             TokenUsage::new(50, 25),
             "2026-10-30T12:00:00Z".to_owned(),
         );
-        let validation = validate_against_contract(&response, "quira.ai.interpretation.v1", "anthropic", "claude-opus-5-5");
+        let validation =
+            validate_against_contract(&response, "quira.ai.interpretation.v1", "mock", "mock-v1");
         assert!(validation.contract_passed);
         assert!(validation.contract_adherence);
+        assert!(validation.provenance.is_some());
+    }
+
+    #[test]
+    fn missing_contract_and_text_are_not_a_pass() {
+        let response = AdapterResponse::new(
+            String::new(),
+            TokenUsage::new(0, 0),
+            "2026-10-30T12:00:00Z".to_owned(),
+        );
+        let validation = validate_against_contract(&response, "", "mock", "mock-v1");
+        assert!(!validation.contract_passed);
+        assert!(!validation.contract_adherence);
+        assert_eq!(validation.warnings.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn mock_orchestration_never_contacts_a_provider() {
+        let adapter = MockAdapter {
+            returns_structured: true,
+            supports_confidence: true,
+            response_text: r#"{"interpretation":"insufficient_evidence"}"#.to_owned(),
+            usage: TokenUsage::new(12, 6),
+            ..MockAdapter::default()
+        };
+
+        let output = orchestrate_task(
+            &adapter,
+            "interpret student response",
+            "",
+            &serde_json::json!({"prompt": "A learner answered 2 + 2 = 5.", "max_tokens": 64}),
+        )
+        .await
+        .expect("mock orchestration");
+
+        assert_eq!(
+            output["text"],
+            r#"{"interpretation":"insufficient_evidence"}"#
+        );
+        assert_eq!(output["validation"]["contract_passed"], true);
+        assert_eq!(output["usage"]["input_tokens"], 12);
+        assert!(output.get("estimated_cost_usd").is_none());
+    }
+
+    #[tokio::test]
+    async fn capability_failure_is_explicit() {
+        let adapter = MockAdapter {
+            returns_structured: true,
+            ..MockAdapter::default()
+        };
+
+        let error = orchestrate_task(
+            &adapter,
+            "propose follow-up question",
+            "",
+            &serde_json::json!({"prompt": "fixture"}),
+        )
+        .await
+        .expect_err("tool calling is required");
+
+        assert!(matches!(error, AiError::UnsupportedCapability(_)));
     }
 }

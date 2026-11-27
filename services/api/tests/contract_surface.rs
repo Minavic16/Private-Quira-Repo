@@ -127,9 +127,11 @@ fn educational_invariants_are_enforced_by_the_database() {
         // AI conclusions need human validation and provider identity.
         "CHECK (NOT (origin = 'ai' AND classification <> 'insufficient_evidence')",
         "CHECK (NOT (origin = 'ai') OR (",
-        // Retention and transfer carry their own conditions.
+        // Retention and transfer carry their own conditions. The nullable
+        // columns must be checked with IS NOT NULL: a bare length(btrim(NULL))
+        // evaluates to NULL and would bypass the CHECK.
         "CHECK (dimension <> 'retention' OR delay_since_instruction_seconds IS NOT NULL)",
-        "CHECK (dimension <> 'transfer' OR length(btrim(transfer_context)) > 0)",
+        "transfer_context IS NOT NULL AND length(btrim(transfer_context)) > 0",
         "CHECK (dimension <> 'retention' OR minimum_delay_seconds IS NOT NULL)",
         "CHECK (dimension <> 'transfer' OR requires_transfer_context)",
         // CDG mappings remain verified / inferred / unverified and unambiguous.
@@ -140,8 +142,8 @@ fn educational_invariants_are_enforced_by_the_database() {
         "FOREIGN KEY (parent_topic_id, subject_id)",
         // Question versions are immutable and carry their objective.
         "FOREIGN KEY (question_id, objective_id)",
-        // Responses cannot be submitted empty.
-        "CHECK (status = 'voided'",
+        // Drafts may be incomplete; submitted responses cannot be empty.
+        "CHECK (status <> 'submitted'",
         // Mastery has no universal percentage and no score column.
         "CHECK (status IN (",
     ];
@@ -153,6 +155,23 @@ fn educational_invariants_are_enforced_by_the_database() {
         );
     }
 
+    for fragment in [
+        "OR length(btrim(transfer_context)) > 0",
+        "OR length(btrim(void_reason)) > 0",
+        "OR length(btrim(outcome_notes)) > 0",
+        "OR (length(btrim(provider)) > 0",
+    ] {
+        assert!(
+            !DOMAIN.contains(fragment),
+            "nullable CHECK remains bypassable through NULL: {fragment}"
+        );
+    }
+
+    assert!(DOMAIN.contains("void_reason IS NOT NULL AND length(btrim(void_reason)) > 0"));
+    assert!(DOMAIN.contains("outcome_notes IS NOT NULL AND length(btrim(outcome_notes)) > 0"));
+    assert!(DOMAIN.contains("provider IS NOT NULL AND length(btrim(provider)) > 0"));
+    assert!(DOMAIN.contains("model IS NOT NULL AND length(btrim(model)) > 0"));
+
     assert!(
         !DOMAIN.to_ascii_lowercase().contains("mastery_percentage"),
         "mastery must remain objective- and dimension-specific"
@@ -160,11 +179,50 @@ fn educational_invariants_are_enforced_by_the_database() {
 }
 
 #[test]
+fn mastery_and_diagnosis_links_are_bound_to_the_same_learner_and_objective() {
+    assert!(DOMAIN.contains("UNIQUE (id, learner_id, objective_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (mastery_evaluation_id, learner_id, objective_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (evidence_id, learner_id, objective_id, dimension)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (criterion_id, objective_id, dimension)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (finding_id, learner_id, objective_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (hypothesis_id, learner_id, objective_id)"));
+    assert!(DOMAIN.contains(
+        "a mastered evaluation requires at least two independent validated supporting observations"
+    ));
+    assert!(DOMAIN.contains(
+        "a confirmed diagnosis requires at least two independent validated supporting evidence records"
+    ));
+    assert!(DOMAIN.contains("CREATE CONSTRAINT TRIGGER mastery_evaluations_validate"));
+    assert!(DOMAIN.contains("CREATE CONSTRAINT TRIGGER mastery_dimension_evaluations_validate"));
+    assert!(DOMAIN.contains("CREATE CONSTRAINT TRIGGER mastery_evidence_validate"));
+    assert!(DOMAIN.contains("CREATE CONSTRAINT TRIGGER diagnostic_findings_validate"));
+    assert!(DOMAIN.contains("CREATE CONSTRAINT TRIGGER diagnostic_finding_evidence_validate"));
+    assert!(DOMAIN.contains(
+        "a not_mastered evaluation requires a definite not_met dimension and no unresolved dimensions"
+    ));
+    assert!(DOMAIN.contains(
+        "an insufficient evaluation requires an insufficient dimension and no conflicting dimension"
+    ));
+}
+
+#[test]
+fn historical_supersession_and_session_links_stay_within_one_learner() {
+    assert!(DOMAIN.contains("FOREIGN KEY (learning_session_id, learner_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (supersedes_response_id, learner_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (response_id, learner_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (interpretation_id, response_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (supersedes_id, response_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (supersedes_version_id, question_id)"));
+    assert!(DOMAIN.contains("FOREIGN KEY (finding_id, learner_id, objective_id)"));
+    assert!(DOMAIN.contains("UNIQUE (id, learner_id,"));
+}
+
+#[test]
 fn open_api_document_is_valid_json_with_the_phase_two_surface() {
     let document: Value = serde_json::from_str(OPENAPI).expect("OpenAPI document must be JSON");
 
     assert_eq!(document["openapi"], "3.1.0");
-    assert_eq!(document["info"]["version"], "0.2.0");
+    assert_eq!(document["info"]["version"], env!("CARGO_PKG_VERSION"));
 
     let paths = document["paths"]
         .as_object()

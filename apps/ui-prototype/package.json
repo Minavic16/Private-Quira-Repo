@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Approved static HTML design reference for the Quira mobile application",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test \"tests/**/*.test.mjs\""
   },
   "devDependencies": {
     "linkedom": "^0.18.15"

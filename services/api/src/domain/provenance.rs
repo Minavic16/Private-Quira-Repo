@@ -58,7 +58,11 @@ impl ValidationStatus {
 
 /// The minimum provenance carried by every AI-influenced educational record.
 /// Contract and prompt versions are independent of the provider and model.
+///
+/// Deserialization is routed through [`Provenance::new`] so a wire payload
+/// cannot bypass the validation that constructors enforce.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "ProvenanceWire")]
 pub struct Provenance {
     pub origin: OriginKind,
     pub provider: Option<String>,
@@ -67,6 +71,33 @@ pub struct Provenance {
     pub prompt_version: Option<String>,
     pub activity_id: Option<String>,
     pub created_at: String,
+}
+
+#[derive(Deserialize)]
+struct ProvenanceWire {
+    origin: OriginKind,
+    provider: Option<String>,
+    model: Option<String>,
+    contract_version: String,
+    prompt_version: Option<String>,
+    activity_id: Option<String>,
+    created_at: String,
+}
+
+impl TryFrom<ProvenanceWire> for Provenance {
+    type Error = DomainError;
+
+    fn try_from(wire: ProvenanceWire) -> Result<Self, Self::Error> {
+        Self::new(
+            wire.origin,
+            wire.provider,
+            wire.model,
+            wire.contract_version,
+            wire.prompt_version,
+            wire.activity_id,
+            wire.created_at,
+        )
+    }
 }
 
 impl Provenance {
@@ -168,9 +199,19 @@ impl Provenance {
 
 /// Confidence is a calibrated statement of uncertainty, not a score. It is
 /// optional because many deterministic observations do not need one.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Confidence(f32);
+
+impl<'de> Deserialize<'de> for Confidence {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = f32::deserialize(deserializer)?;
+        Self::new(value).map_err(serde::de::Error::custom)
+    }
+}
 
 impl Confidence {
     pub fn new(value: f32) -> Result<Self, DomainError> {
@@ -242,5 +283,46 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn deserialization_cannot_bypass_ai_provenance_validation() {
+        let error = serde_json::from_str::<Provenance>(
+            r#"{
+                "origin": "ai",
+                "provider": "provider",
+                "model": null,
+                "contract_version": "quira.interpretation.v1",
+                "prompt_version": null,
+                "activity_id": null,
+                "created_at": "2026-10-30T10:00:00Z"
+            }"#,
+        )
+        .expect_err("missing model must fail during deserialization");
+
+        assert!(error.to_string().contains("provider/model"));
+    }
+
+    #[test]
+    fn valid_provenance_round_trips_through_json() {
+        let provenance = Provenance::ai(
+            "provider",
+            "model",
+            "quira.interpretation.v1",
+            Some("prompt.v1".to_owned()),
+            "2026-10-30T10:00:00Z",
+        )
+        .expect("valid AI provenance");
+
+        let encoded = serde_json::to_string(&provenance).expect("serialize");
+        let decoded: Provenance = serde_json::from_str(&encoded).expect("deserialize");
+        assert_eq!(decoded, provenance);
+    }
+
+    #[test]
+    fn confidence_deserialization_cannot_bypass_bounds() {
+        assert!(serde_json::from_str::<Confidence>("1.1").is_err());
+        assert!(serde_json::from_str::<Confidence>("-0.1").is_err());
+        assert!(serde_json::from_str::<Confidence>("0.4").is_ok());
     }
 }

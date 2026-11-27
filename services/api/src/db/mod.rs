@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod, Runtime};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tokio_postgres::Config as PgConfig;
@@ -78,6 +78,7 @@ pub async fn connect(database_url: &str, max_connections: u32) -> Result<Pool, D
     );
 
     let pool = Pool::builder(manager)
+        .runtime(Runtime::Tokio1)
         .max_size(max_connections as usize)
         .wait_timeout(Some(Duration::from_secs(5)))
         .build()?;

@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-use crate::ai::{AdapterError, AdapterErrorKind, AiError, TokenUsage};
+use crate::ai::{AdapterError, AiError, TokenUsage};
 
 /// The common interface every model adapter must satisfy.
 ///
@@ -47,15 +47,11 @@ pub trait ModelAdapter: Send + Sync + 'static {
     /// responsible for translating provider-specific errors into quiet
     /// infrastructure errors (AdapterError / AiError) rather than propagating
     /// provider HTTP details.
-    async fn parse_response(
-        &self,
-        raw: &str,
-    ) -> Result<AdapterResponse, (AiError, AdapterError)>;
+    async fn parse_response(&self, raw: &str) -> Result<AdapterResponse, (AiError, AdapterError)>;
 
-    /// Execute a request against the provider. The default implementation
-    /// builds a request, sends it via reqwest, and parses the response. An
-    /// adapter may override this if it needs custom transport (e.g. a
-    /// gRPC-shaped Anthropic Bedrock client).
+    /// Execute a request against the provider. An adapter supplies its own
+    /// provider transport and translates provider-specific failures into the
+    /// shared error taxonomy.
     async fn execute(
         &self,
         request: &AdapterRequest,
@@ -200,6 +196,12 @@ pub struct MockAdapter {
     /// Should the mock return a structured-output-capable payload?
     pub returns_structured: bool,
 
+    /// Should the mock advertise confidence support?
+    pub supports_confidence: bool,
+
+    /// Should the mock advertise tool-calling support?
+    pub supports_tool_calling: bool,
+
     /// If `returns_structured` is true, the JSON payload returned in `text`.
     pub structured_payload: Option<serde_json::Value>,
 }
@@ -212,6 +214,8 @@ impl Default for MockAdapter {
             usage: TokenUsage::new(0, 0),
             fixed_finished_at: Some(now),
             returns_structured: false,
+            supports_confidence: false,
+            supports_tool_calling: false,
             structured_payload: None,
         }
     }
@@ -219,15 +223,21 @@ impl Default for MockAdapter {
 
 #[async_trait::async_trait]
 impl ModelAdapter for MockAdapter {
-    fn provider(&self) -> &'static str { "mock" }
+    fn provider(&self) -> &'static str {
+        "mock"
+    }
 
-    fn model(&self) -> &'static str { "mock-v1" }
+    fn model(&self) -> &'static str {
+        "mock-v1"
+    }
 
     fn capabilities(&self) -> AdapterCapabilities {
         let mut caps = AdapterCapabilities::default();
         if self.returns_structured {
             caps.structured_outputs = true;
         }
+        caps.confidence = self.supports_confidence;
+        caps.tool_calling = self.supports_tool_calling;
         caps
     }
 
@@ -244,10 +254,7 @@ impl ModelAdapter for MockAdapter {
         })
     }
 
-    async fn parse_response(
-        &self,
-        raw: &str,
-    ) -> Result<AdapterResponse, (AiError, AdapterError)> {
+    async fn parse_response(&self, raw: &str) -> Result<AdapterResponse, (AiError, AdapterError)> {
         // The mock always returns a structurally valid response.
         let text = if self.returns_structured && self.structured_payload.is_some() {
             serde_json::to_string(&self.structured_payload).unwrap_or_else(|_| raw.to_owned())
@@ -255,7 +262,7 @@ impl ModelAdapter for MockAdapter {
             raw.to_owned()
         };
         let usage = if self.usage.total_tokens() > 0 {
-            self.usage.clone()
+            self.usage
         } else {
             TokenUsage::new(100, 50)
         };
@@ -272,11 +279,10 @@ impl ModelAdapter for MockAdapter {
         &self,
         _request: &AdapterRequest,
     ) -> Result<AdapterResponse, (AiError, AdapterError)> {
-        let response = self.parse_response(&self.response_text).await;
-        response.map_err(|(err, adapter_err)| (err, adapter_err))
+        self.parse_response(&self.response_text).await
     }
 
-    fn estimate_cost(&self, usage: TokenUsage) -> Option<f64> {
+    fn estimate_cost(&self, _usage: TokenUsage) -> Option<f64> {
         // Mock has no pricing; infrastructure records cost as null if unknown.
         None
     }

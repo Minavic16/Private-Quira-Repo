@@ -264,6 +264,7 @@ CREATE TABLE mastery_criteria (
     created_at timestamptz NOT NULL DEFAULT now(),
     archived_at timestamptz,
     UNIQUE (objective_id, dimension, policy_version),
+    UNIQUE (id, objective_id, dimension),
     CHECK (required_distinct_sessions <= required_evidence_count),
     CHECK (dimension <> 'retention' OR minimum_delay_seconds IS NOT NULL),
     CHECK (dimension <> 'transfer' OR requires_transfer_context)
@@ -318,8 +319,11 @@ CREATE TABLE question_versions (
     supersedes_version_id uuid REFERENCES question_versions(id) ON DELETE RESTRICT,
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (question_id, version_number),
+    UNIQUE (id, question_id),
     FOREIGN KEY (question_id, objective_id)
-        REFERENCES questions (id, objective_id) ON DELETE RESTRICT
+        REFERENCES questions (id, objective_id) ON DELETE RESTRICT,
+    FOREIGN KEY (supersedes_version_id, question_id)
+        REFERENCES question_versions (id, question_id) ON DELETE RESTRICT
 );
 
 CREATE INDEX question_versions_question_idx
@@ -360,6 +364,7 @@ CREATE TABLE learning_sessions (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     archived_at timestamptz,
+    UNIQUE (id, learner_id),
     CHECK (ended_at IS NULL OR started_at IS NULL OR ended_at >= started_at),
     CHECK (status NOT IN ('completed', 'abandoned') OR ended_at IS NOT NULL)
 );
@@ -397,7 +402,10 @@ CREATE TABLE assessment_sessions (
     UNIQUE (id, learning_session_id),
     CHECK (NOT timed OR time_limit_seconds IS NOT NULL),
     CHECK (purpose <> 'retention' OR delay_since_instruction_seconds IS NOT NULL),
-    CHECK (purpose <> 'transfer' OR length(btrim(transfer_context)) > 0)
+    CHECK (
+        purpose <> 'transfer'
+        OR (transfer_context IS NOT NULL AND length(btrim(transfer_context)) > 0)
+    )
 );
 
 -- ---------------------------------------------------------------------------
@@ -427,11 +435,21 @@ CREATE TABLE responses (
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (learner_id, client_mutation_id),
     UNIQUE (learning_session_id, question_version_id, attempt_number),
+    UNIQUE (id, learner_id),
     FOREIGN KEY (assessment_session_id, learning_session_id)
         REFERENCES assessment_sessions (id, learning_session_id) ON DELETE RESTRICT,
+    FOREIGN KEY (learning_session_id, learner_id)
+        REFERENCES learning_sessions (id, learner_id) ON DELETE RESTRICT,
+    FOREIGN KEY (supersedes_response_id, learner_id)
+        REFERENCES responses (id, learner_id) ON DELETE RESTRICT,
     CHECK (status <> 'submitted' OR submitted_at IS NOT NULL),
-    CHECK (status <> 'voided' OR length(btrim(void_reason)) > 0),
-    CHECK (status = 'voided'
+    CHECK (
+        status <> 'voided'
+        OR (void_reason IS NOT NULL AND length(btrim(void_reason)) > 0)
+    ),
+    -- Drafts may be incomplete. A submitted response must carry an answer.
+    -- Voided responses are exempt because they are excluded from assessment.
+    CHECK (status <> 'submitted'
            OR length(btrim(coalesce(response_text, ''))) > 0
            OR jsonb_array_length(selected_options) > 0)
 );
@@ -477,8 +495,12 @@ CREATE TABLE response_interpretations (
     supersedes_id uuid REFERENCES response_interpretations(id) ON DELETE RESTRICT,
     created_at timestamptz NOT NULL DEFAULT now(),
     CHECK (NOT is_ai_generated OR (
-        length(btrim(provider)) > 0 AND length(btrim(model)) > 0
-    ))
+        provider IS NOT NULL AND length(btrim(provider)) > 0
+        AND model IS NOT NULL AND length(btrim(model)) > 0
+    )),
+    UNIQUE (id, response_id),
+    FOREIGN KEY (supersedes_id, response_id)
+        REFERENCES response_interpretations (id, response_id) ON DELETE RESTRICT
 );
 
 CREATE INDEX response_interpretations_response_idx
@@ -539,15 +561,30 @@ CREATE TABLE evidence_records (
     CHECK (NOT (origin = 'ai' AND classification <> 'insufficient_evidence')
            OR validation_status = 'human_validated'),
     CHECK (NOT (origin = 'ai') OR (
-        length(btrim(provider)) > 0 AND length(btrim(model)) > 0
+        provider IS NOT NULL AND length(btrim(provider)) > 0
+        AND model IS NOT NULL AND length(btrim(model)) > 0
     )),
     CHECK (dimension <> 'retention' OR delay_since_instruction_seconds IS NOT NULL),
-    CHECK (dimension <> 'transfer' OR length(btrim(transfer_context)) > 0),
+    CHECK (
+        dimension <> 'transfer'
+        OR (transfer_context IS NOT NULL AND length(btrim(transfer_context)) > 0)
+    ),
     CHECK (
         response_id IS NOT NULL
         OR interpretation_id IS NOT NULL
         OR basis IN ('human_review', 'imported_verified')
-    )
+    ),
+    UNIQUE (id, learner_id, objective_id),
+    UNIQUE (id, learner_id, objective_id, dimension),
+    FOREIGN KEY (response_id, learner_id)
+        REFERENCES responses (id, learner_id) ON DELETE RESTRICT,
+    FOREIGN KEY (learning_session_id, learner_id)
+        REFERENCES learning_sessions (id, learner_id) ON DELETE RESTRICT,
+    FOREIGN KEY (interpretation_id, response_id)
+        REFERENCES response_interpretations (id, response_id) ON DELETE RESTRICT,
+    FOREIGN KEY (supersedes_id, learner_id, objective_id)
+        REFERENCES evidence_records (id, learner_id, objective_id)
+        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX evidence_records_learner_objective_idx
@@ -588,7 +625,14 @@ CREATE TABLE misconception_hypotheses (
     CHECK (status = 'proposed' OR status = 'under_investigation'
            OR resolved_at IS NOT NULL),
     CHECK (origin <> 'ai' OR confidence IS NOT NULL),
-    CHECK (origin <> 'ai' OR (length(btrim(provider)) > 0 AND length(btrim(model)) > 0))
+    CHECK (origin <> 'ai' OR (
+        provider IS NOT NULL AND length(btrim(provider)) > 0
+        AND model IS NOT NULL AND length(btrim(model)) > 0
+    )),
+    UNIQUE (id, learner_id, objective_id),
+    FOREIGN KEY (supersedes_id, learner_id, objective_id)
+        REFERENCES misconception_hypotheses (id, learner_id, objective_id)
+        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX misconception_hypotheses_learner_idx
@@ -602,11 +646,17 @@ BEFORE UPDATE ON misconception_hypotheses
 FOR EACH ROW EXECUTE FUNCTION quira_set_updated_at();
 
 CREATE TABLE hypothesis_evidence (
-    hypothesis_id uuid NOT NULL REFERENCES misconception_hypotheses(id) ON DELETE RESTRICT,
-    evidence_id uuid NOT NULL REFERENCES evidence_records(id) ON DELETE RESTRICT,
+    hypothesis_id uuid NOT NULL,
+    evidence_id uuid NOT NULL,
+    learner_id uuid NOT NULL,
+    objective_id uuid NOT NULL,
     stance text NOT NULL CHECK (stance IN ('supports', 'contradicts')),
     linked_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (hypothesis_id, evidence_id)
+    PRIMARY KEY (hypothesis_id, evidence_id),
+    FOREIGN KEY (hypothesis_id, learner_id, objective_id)
+        REFERENCES misconception_hypotheses (id, learner_id, objective_id),
+    FOREIGN KEY (evidence_id, learner_id, objective_id)
+        REFERENCES evidence_records (id, learner_id, objective_id)
 );
 
 CREATE INDEX hypothesis_evidence_evidence_idx ON hypothesis_evidence (evidence_id);
@@ -643,7 +693,14 @@ CREATE TABLE diagnostic_findings (
         'human_validated', 'deterministically_validated'
     )),
     CHECK (status <> 'confirmed' OR origin <> 'ai' OR validation_status = 'human_validated'),
-    CHECK (origin <> 'ai' OR (length(btrim(provider)) > 0 AND length(btrim(model)) > 0))
+    CHECK (origin <> 'ai' OR (
+        provider IS NOT NULL AND length(btrim(provider)) > 0
+        AND model IS NOT NULL AND length(btrim(model)) > 0
+    )),
+    UNIQUE (id, learner_id, objective_id),
+    FOREIGN KEY (supersedes_id, learner_id, objective_id)
+        REFERENCES diagnostic_findings (id, learner_id, objective_id)
+        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX diagnostic_findings_learner_idx
@@ -653,11 +710,17 @@ CREATE UNIQUE INDEX diagnostic_findings_supersedes_unique
     WHERE supersedes_id IS NOT NULL;
 
 CREATE TABLE diagnostic_finding_evidence (
-    finding_id uuid NOT NULL REFERENCES diagnostic_findings(id) ON DELETE RESTRICT,
-    evidence_id uuid NOT NULL REFERENCES evidence_records(id) ON DELETE RESTRICT,
+    finding_id uuid NOT NULL,
+    evidence_id uuid NOT NULL,
+    learner_id uuid NOT NULL,
+    objective_id uuid NOT NULL,
     stance text NOT NULL CHECK (stance IN ('supports', 'contradicts')),
     linked_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (finding_id, evidence_id)
+    PRIMARY KEY (finding_id, evidence_id),
+    FOREIGN KEY (finding_id, learner_id, objective_id)
+        REFERENCES diagnostic_findings (id, learner_id, objective_id),
+    FOREIGN KEY (evidence_id, learner_id, objective_id)
+        REFERENCES evidence_records (id, learner_id, objective_id)
 );
 
 CREATE INDEX diagnostic_finding_evidence_evidence_idx
@@ -697,9 +760,17 @@ CREATE TABLE interventions (
     CHECK (status <> 'completed' OR (
         completed_at IS NOT NULL AND outcome <> 'pending'
     )),
-    CHECK (status <> 'completed' OR length(btrim(outcome_notes)) > 0),
+    CHECK (
+        status <> 'completed'
+        OR (outcome_notes IS NOT NULL AND length(btrim(outcome_notes)) > 0)
+    ),
     CHECK (status <> 'cancelled' OR completed_at IS NOT NULL),
-    CHECK (origin <> 'ai' OR (length(btrim(provider)) > 0 AND length(btrim(model)) > 0))
+    CHECK (origin <> 'ai' OR (
+        provider IS NOT NULL AND length(btrim(provider)) > 0
+        AND model IS NOT NULL AND length(btrim(model)) > 0
+    )),
+    FOREIGN KEY (finding_id, learner_id, objective_id)
+        REFERENCES diagnostic_findings (id, learner_id, objective_id) ON DELETE RESTRICT
 );
 
 CREATE INDEX interventions_learner_idx
@@ -727,7 +798,12 @@ CREATE TABLE mastery_evaluations (
     policy_version text NOT NULL CHECK (length(btrim(policy_version)) > 0),
     evaluated_at timestamptz NOT NULL,
     supersedes_id uuid REFERENCES mastery_evaluations(id) ON DELETE RESTRICT,
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (id, learner_id, objective_id),
+    UNIQUE (id, objective_id),
+    FOREIGN KEY (supersedes_id, learner_id, objective_id)
+        REFERENCES mastery_evaluations (id, learner_id, objective_id)
+        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX mastery_evaluations_learner_objective_idx
@@ -738,8 +814,8 @@ CREATE UNIQUE INDEX mastery_evaluations_supersedes_unique
 
 CREATE TABLE mastery_dimension_evaluations (
     id uuid PRIMARY KEY,
-    mastery_evaluation_id uuid NOT NULL
-        REFERENCES mastery_evaluations(id) ON DELETE RESTRICT,
+    mastery_evaluation_id uuid NOT NULL,
+    objective_id uuid NOT NULL,
     dimension text NOT NULL CHECK (dimension IN (
         'conceptual_understanding', 'procedural_competence', 'application',
         'analysis_reasoning', 'transfer', 'retention', 'independence_reliability'
@@ -747,26 +823,40 @@ CREATE TABLE mastery_dimension_evaluations (
     status text NOT NULL CHECK (status IN (
         'met', 'not_met', 'insufficient_evidence', 'conflicting_evidence'
     )),
-    criterion_id uuid REFERENCES mastery_criteria(id) ON DELETE RESTRICT,
+    criterion_id uuid,
     evidence_count integer NOT NULL DEFAULT 0 CHECK (evidence_count >= 0),
     distinct_session_count integer NOT NULL DEFAULT 0 CHECK (distinct_session_count >= 0),
     rationale text NOT NULL CHECK (length(btrim(rationale)) > 0),
-    UNIQUE (mastery_evaluation_id, dimension)
+    UNIQUE (mastery_evaluation_id, dimension),
+    FOREIGN KEY (mastery_evaluation_id, objective_id)
+        REFERENCES mastery_evaluations (id, objective_id) ON DELETE RESTRICT,
+    FOREIGN KEY (criterion_id, objective_id, dimension)
+        REFERENCES mastery_criteria (id, objective_id, dimension) ON DELETE RESTRICT
 );
 
 CREATE INDEX mastery_dimension_evaluations_evaluation_idx
     ON mastery_dimension_evaluations (mastery_evaluation_id);
 
 CREATE TABLE mastery_evidence (
-    mastery_evaluation_id uuid NOT NULL
-        REFERENCES mastery_evaluations(id) ON DELETE RESTRICT,
-    evidence_id uuid NOT NULL REFERENCES evidence_records(id) ON DELETE RESTRICT,
+    mastery_evaluation_id uuid NOT NULL,
+    evidence_id uuid NOT NULL,
+    learner_id uuid NOT NULL,
+    objective_id uuid NOT NULL,
     dimension text NOT NULL CHECK (dimension IN (
         'conceptual_understanding', 'procedural_competence', 'application',
         'analysis_reasoning', 'transfer', 'retention', 'independence_reliability'
     )),
     created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (mastery_evaluation_id, evidence_id)
+    PRIMARY KEY (mastery_evaluation_id, evidence_id),
+    FOREIGN KEY (mastery_evaluation_id, learner_id, objective_id)
+        REFERENCES mastery_evaluations (id, learner_id, objective_id)
+        DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (evidence_id, learner_id, objective_id, dimension)
+        REFERENCES evidence_records (id, learner_id, objective_id, dimension)
+        DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (mastery_evaluation_id, dimension)
+        REFERENCES mastery_dimension_evaluations (mastery_evaluation_id, dimension)
+        DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE INDEX mastery_evidence_evidence_idx ON mastery_evidence (evidence_id);
@@ -863,6 +953,216 @@ CREATE TABLE audit_events (
 CREATE INDEX audit_events_entity_idx
     ON audit_events (entity_type, entity_id, occurred_at DESC);
 CREATE INDEX audit_events_occurred_idx ON audit_events (occurred_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Cross-record educational integrity. These checks need to look at more than
+-- one row, so they run as deferred constraint triggers at transaction commit.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION quira_check_mastery_evaluation(p_evaluation_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_status text;
+    v_dimensions integer;
+    v_met integer;
+    v_not_met integer;
+    v_insufficient integer;
+    v_conflicting integer;
+    v_supporting integer;
+    v_sessions integer;
+BEGIN
+    SELECT status INTO v_status
+      FROM mastery_evaluations
+     WHERE id = p_evaluation_id;
+
+    IF v_status IS NULL THEN
+        RETURN;
+    END IF;
+
+    SELECT
+        count(*)::integer,
+        count(*) FILTER (WHERE status = 'met')::integer,
+        count(*) FILTER (WHERE status = 'not_met')::integer,
+        count(*) FILTER (WHERE status = 'insufficient_evidence')::integer,
+        count(*) FILTER (WHERE status = 'conflicting_evidence')::integer
+      INTO v_dimensions, v_met, v_not_met, v_insufficient, v_conflicting
+      FROM mastery_dimension_evaluations
+     WHERE mastery_evaluation_id = p_evaluation_id;
+
+    IF v_status = 'mastered' THEN
+        IF v_dimensions = 0
+           OR v_met <> v_dimensions
+           OR v_conflicting > 0
+           OR v_insufficient > 0 THEN
+            RAISE EXCEPTION 'a mastered evaluation requires every dimension to be met'
+                USING ERRCODE = 'check_violation';
+        END IF;
+
+        SELECT
+            count(*)::integer,
+            count(DISTINCT e.learning_session_id)::integer
+          INTO v_supporting, v_sessions
+          FROM mastery_evidence me
+          JOIN evidence_records e ON e.id = me.evidence_id
+         WHERE me.mastery_evaluation_id = p_evaluation_id
+           AND e.classification = 'demonstrated_competence'
+           AND e.direction = 'supports'
+           AND e.validation_status IN ('human_validated', 'deterministically_validated')
+           AND NOT EXISTS (
+               SELECT 1 FROM evidence_records newer WHERE newer.supersedes_id = e.id
+           );
+
+        IF v_supporting < 2 OR v_sessions < 2 THEN
+            RAISE EXCEPTION
+                'a mastered evaluation requires at least two independent validated supporting observations'
+                USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF v_status = 'conflicting_evidence' THEN
+        IF v_conflicting = 0 THEN
+            RAISE EXCEPTION 'a conflicting evaluation requires at least one conflicting dimension'
+                USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF v_status = 'not_mastered' THEN
+        IF v_dimensions = 0
+           OR v_not_met = 0
+           OR v_conflicting > 0
+           OR v_insufficient > 0 THEN
+            RAISE EXCEPTION
+                'a not_mastered evaluation requires a definite not_met dimension and no unresolved dimensions'
+                USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF v_status = 'insufficient_evidence' THEN
+        IF v_conflicting > 0 OR (v_dimensions > 0 AND v_insufficient = 0) THEN
+            RAISE EXCEPTION
+                'an insufficient evaluation requires an insufficient dimension and no conflicting dimension'
+                USING ERRCODE = 'check_violation';
+        END IF;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION quira_validate_mastery_evaluation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM quira_check_mastery_evaluation(NEW.id);
+    RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION quira_validate_mastery_dimension()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM quira_check_mastery_evaluation(NEW.mastery_evaluation_id);
+    RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION quira_validate_mastery_evidence()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM quira_check_mastery_evaluation(NEW.mastery_evaluation_id);
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER mastery_evaluations_validate
+AFTER INSERT OR UPDATE OF status ON mastery_evaluations
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION quira_validate_mastery_evaluation();
+
+CREATE CONSTRAINT TRIGGER mastery_dimension_evaluations_validate
+AFTER INSERT OR UPDATE ON mastery_dimension_evaluations
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION quira_validate_mastery_dimension();
+
+CREATE CONSTRAINT TRIGGER mastery_evidence_validate
+AFTER INSERT OR UPDATE ON mastery_evidence
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION quira_validate_mastery_evidence();
+
+CREATE OR REPLACE FUNCTION quira_check_diagnostic_confirmation(p_finding_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_status text;
+    v_supporting integer;
+    v_sessions integer;
+    v_contradicting integer;
+BEGIN
+    SELECT status INTO v_status
+      FROM diagnostic_findings
+     WHERE id = p_finding_id;
+
+    IF v_status IS DISTINCT FROM 'confirmed' THEN
+        RETURN;
+    END IF;
+
+    SELECT
+        count(*) FILTER (WHERE dfe.stance = 'supports')::integer,
+        count(DISTINCT e.learning_session_id)
+            FILTER (WHERE dfe.stance = 'supports')::integer,
+        count(*) FILTER (WHERE dfe.stance = 'contradicts')::integer
+      INTO v_supporting, v_sessions, v_contradicting
+      FROM diagnostic_finding_evidence dfe
+      JOIN evidence_records e ON e.id = dfe.evidence_id
+     WHERE dfe.finding_id = p_finding_id
+       AND e.validation_status IN ('human_validated', 'deterministically_validated')
+       AND NOT EXISTS (
+           SELECT 1 FROM evidence_records newer WHERE newer.supersedes_id = e.id
+       );
+
+    IF v_supporting < 2 OR v_sessions < 2 THEN
+        RAISE EXCEPTION
+            'a confirmed diagnosis requires at least two independent validated supporting evidence records'
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF v_contradicting > 0 THEN
+        RAISE EXCEPTION
+            'a confirmed diagnosis cannot be based on conflicting validated evidence'
+            USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION quira_validate_diagnostic_finding()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM quira_check_diagnostic_confirmation(NEW.id);
+    RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION quira_validate_diagnostic_evidence()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM quira_check_diagnostic_confirmation(NEW.finding_id);
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER diagnostic_findings_validate
+AFTER INSERT OR UPDATE OF status ON diagnostic_findings
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION quira_validate_diagnostic_finding();
+
+CREATE CONSTRAINT TRIGGER diagnostic_finding_evidence_validate
+AFTER INSERT OR UPDATE ON diagnostic_finding_evidence
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION quira_validate_diagnostic_evidence();
 
 -- ---------------------------------------------------------------------------
 -- Derived views. These are not mutable learner state.

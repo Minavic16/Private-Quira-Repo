@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Quira API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Quira's versioned HTTP contract. Phase 2 exposes operational probes, service metadata and read-only curriculum reference data. Learner, evidence, diagnosis and mastery mutations remain unexposed until authentication and the Phase 3 workflows are approved."
   },
   "servers": [

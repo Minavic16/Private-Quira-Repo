@@ -7,12 +7,12 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::sync::Mutex;
 
-use crate::ai::{AdapterError, AdapterErrorKind, AiError, ModelAdapter, TokenUsage};
+use crate::ai::{AdapterErrorKind, TokenUsage};
 
 /// Unique identifier for an experiment.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ExperimentId(pub String);
 
 impl ExperimentId {
@@ -185,7 +185,7 @@ pub struct ExperimentRun {
 }
 
 /// A unique identifier for a single run within an experiment.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct RunId(pub String);
 
 impl RunId {
@@ -215,7 +215,7 @@ pub struct ExperimentValidation {
     pub contract_adherence: bool,
 
     /// Provider and model provenance captured in the output.
-    pub provenance: Option<crate::ai::provenance::Provenance>,
+    pub provenance: Option<crate::domain::provenance::Provenance>,
 
     /// Any contract-specific warnings.
     pub warnings: Vec<String>,
@@ -291,16 +291,23 @@ pub trait ExperimentStore: Send + Sync + 'static {
     fn store_definition(&self, definition: &ExperimentDefinition) -> Result<(), StoreError>;
 
     /// Retrieve a stored experiment definition.
-    fn retrieve_definition(&self, experiment_id: &ExperimentId) -> Result<Option<ExperimentDefinition>, StoreError>;
+    fn retrieve_definition(
+        &self,
+        experiment_id: &ExperimentId,
+    ) -> Result<Option<ExperimentDefinition>, StoreError>;
 
     /// Store a run record.
     fn store_run(&self, run: &ExperimentRun) -> Result<(), StoreError>;
 
     /// Retrieve all run records for a given experiment.
-    fn retrieve_runs(&self, experiment_id: &ExperimentId) -> Result<Vec<ExperimentRun>, StoreError>;
+    fn retrieve_runs(&self, experiment_id: &ExperimentId)
+    -> Result<Vec<ExperimentRun>, StoreError>;
 
     /// Retrieve the most recent run for an experiment, if any.
-    fn retrieve_latest_run(&self, experiment_id: &ExperimentId) -> Result<Option<ExperimentRun>, StoreError>;
+    fn retrieve_latest_run(
+        &self,
+        experiment_id: &ExperimentId,
+    ) -> Result<Option<ExperimentRun>, StoreError>;
 
     /// Remove a run record (for cleanup; idempotent).
     fn remove_run(&self, experiment_id: &ExperimentId, run_id: &RunId) -> Result<(), StoreError>;
@@ -311,6 +318,12 @@ pub enum StoreError {
     #[error("experiment {experiment_id} already exists")]
     AlreadyExists { experiment_id: String },
 
+    #[error("run {run_id} already exists for experiment {experiment_id}")]
+    RunAlreadyExists {
+        experiment_id: String,
+        run_id: String,
+    },
+
     #[error("experiment {experiment_id} not found")]
     NotFound { experiment_id: String },
 
@@ -319,6 +332,116 @@ pub enum StoreError {
 
     #[error("serialization error: {0}")]
     Serialization(String),
+}
+
+/// A deterministic in-memory store for tests and mock-only harness runs.
+///
+/// This is deliberately not a production persistence implementation: it does
+/// not survive process restart and does not write learner data. A durable store
+/// remains part of the deferred Stage 5 harness work.
+#[derive(Debug, Default)]
+pub struct InMemoryExperimentStore {
+    definitions: Mutex<BTreeMap<ExperimentId, ExperimentDefinition>>,
+    runs: Mutex<BTreeMap<ExperimentId, Vec<ExperimentRun>>>,
+}
+
+impl InMemoryExperimentStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl ExperimentStore for InMemoryExperimentStore {
+    fn store_definition(&self, definition: &ExperimentDefinition) -> Result<(), StoreError> {
+        let mut definitions = self
+            .definitions
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        if definitions.contains_key(&definition.experiment_id) {
+            return Err(StoreError::AlreadyExists {
+                experiment_id: definition.experiment_id.0.clone(),
+            });
+        }
+        definitions.insert(definition.experiment_id.clone(), definition.clone());
+        Ok(())
+    }
+
+    fn retrieve_definition(
+        &self,
+        experiment_id: &ExperimentId,
+    ) -> Result<Option<ExperimentDefinition>, StoreError> {
+        let definitions = self
+            .definitions
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        Ok(definitions.get(experiment_id).cloned())
+    }
+
+    fn store_run(&self, run: &ExperimentRun) -> Result<(), StoreError> {
+        let definitions = self
+            .definitions
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        if !definitions.contains_key(&run.experiment_id) {
+            return Err(StoreError::NotFound {
+                experiment_id: run.experiment_id.0.clone(),
+            });
+        }
+        drop(definitions);
+
+        let mut runs = self
+            .runs
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        let entries = runs.entry(run.experiment_id.clone()).or_default();
+        if entries.iter().any(|existing| existing.run_id == run.run_id) {
+            return Err(StoreError::RunAlreadyExists {
+                experiment_id: run.experiment_id.0.clone(),
+                run_id: run.run_id.0.clone(),
+            });
+        }
+        entries.push(run.clone());
+        Ok(())
+    }
+
+    fn retrieve_runs(
+        &self,
+        experiment_id: &ExperimentId,
+    ) -> Result<Vec<ExperimentRun>, StoreError> {
+        let runs = self
+            .runs
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        Ok(runs.get(experiment_id).cloned().unwrap_or_default())
+    }
+
+    fn retrieve_latest_run(
+        &self,
+        experiment_id: &ExperimentId,
+    ) -> Result<Option<ExperimentRun>, StoreError> {
+        let runs = self
+            .runs
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        Ok(runs
+            .get(experiment_id)
+            .and_then(|entries| entries.last())
+            .cloned())
+    }
+
+    fn remove_run(&self, experiment_id: &ExperimentId, run_id: &RunId) -> Result<(), StoreError> {
+        let mut runs = self
+            .runs
+            .lock()
+            .map_err(|_| StoreError::Io("experiment store lock poisoned".to_owned()))?;
+        if let Some(entries) = runs.get_mut(experiment_id) {
+            entries.retain(|run| &run.run_id != run_id);
+            if entries.is_empty() {
+                runs.remove(experiment_id);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A synthetic educational case that forms part of a versioned dataset.
@@ -350,6 +473,9 @@ pub struct SyntheticCase {
 }
 
 impl SyntheticCase {
+    /// Construct a synthetic case. The explicit arguments mirror the
+    /// documented dataset schema; grouping them would obscure the record.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         scenario: String,
         input: String,
@@ -370,5 +496,118 @@ impl SyntheticCase {
             difficulty,
             tags,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn definition() -> ExperimentDefinition {
+        ExperimentDefinition {
+            experiment_id: ExperimentId("experiment-1".to_owned()),
+            purpose: "Exercise the in-memory harness store.".to_owned(),
+            task: "interpret student response".to_owned(),
+            models: BTreeMap::new(),
+            agents: BTreeMap::new(),
+            prompt_versions: BTreeMap::new(),
+            contract_versions: BTreeMap::new(),
+            dataset: DatasetRef {
+                name: "synthetic".to_owned(),
+                version: "1".to_owned(),
+                path: None,
+            },
+            parameters: ExperimentParameters {
+                timeout_seconds: 30,
+                max_retries: 0,
+                escalation_trigger: None,
+                cost_ceiling_usd: None,
+            },
+            repetitions: 1,
+            success_conditions: Vec::new(),
+            expected_outputs: BTreeMap::new(),
+        }
+    }
+
+    fn run(run_id: &str) -> ExperimentRun {
+        ExperimentRun {
+            experiment_id: ExperimentId("experiment-1".to_owned()),
+            run_id: RunId(run_id.to_owned()),
+            configuration: ConfigurationRef {
+                label: "mock".to_owned(),
+                entity: "mock-v1".to_owned(),
+            },
+            input: serde_json::json!({"prompt": "fixture"}),
+            output: serde_json::json!({"text": "fixture"}),
+            validation: ExperimentValidation {
+                contract_passed: true,
+                contract_adherence: true,
+                provenance: None,
+                warnings: Vec::new(),
+            },
+            evaluation: None,
+            token_usage: TokenUsage::new(10, 5),
+            cost_usd: None,
+            latency_ms: 1,
+            retry_info: RetryInfo {
+                attempts: 1,
+                final_success: true,
+                last_error_kind: None,
+                backoff_ms: Vec::new(),
+            },
+            escalation: None,
+            executed_at: "2026-10-30T10:00:00Z".to_owned(),
+            notes: None,
+        }
+    }
+
+    #[test]
+    fn definitions_are_immutable_after_storage() {
+        let store = InMemoryExperimentStore::new();
+        store
+            .store_definition(&definition())
+            .expect("store definition");
+
+        let error = store
+            .store_definition(&definition())
+            .expect_err("duplicate definition must fail");
+        assert!(matches!(error, StoreError::AlreadyExists { .. }));
+    }
+
+    #[test]
+    fn runs_require_a_stored_definition() {
+        let store = InMemoryExperimentStore::new();
+        let error = store
+            .store_run(&run("run-1"))
+            .expect_err("definition must exist");
+        assert!(matches!(error, StoreError::NotFound { .. }));
+    }
+
+    #[test]
+    fn runs_can_be_stored_retrieved_and_removed() {
+        let store = InMemoryExperimentStore::new();
+        store
+            .store_definition(&definition())
+            .expect("store definition");
+        store.store_run(&run("run-1")).expect("store run");
+
+        let runs = store
+            .retrieve_runs(&ExperimentId("experiment-1".to_owned()))
+            .expect("retrieve runs");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].run_id, RunId("run-1".to_owned()));
+
+        store
+            .remove_run(
+                &ExperimentId("experiment-1".to_owned()),
+                &RunId("run-1".to_owned()),
+            )
+            .expect("remove run");
+        assert!(
+            store
+                .retrieve_runs(&ExperimentId("experiment-1".to_owned()))
+                .expect("retrieve runs")
+                .is_empty()
+        );
     }
 }
