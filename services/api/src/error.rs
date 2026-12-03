@@ -5,7 +5,7 @@ use axum::{
 };
 use serde::Serialize;
 
-use crate::{db::DbError, repository::RepositoryError};
+use crate::{auth::AuthError, db::DbError, learning::LearningError, repository::RepositoryError};
 
 /// Errors that can cross the HTTP boundary. Internal details are logged, never
 /// returned to the client. Problem Details bodies use stable machine-readable
@@ -24,6 +24,16 @@ pub enum ApiError {
     /// Well-formed input violated a domain rule.
     #[error("validation failed: {field}: {reason}")]
     Validation { field: &'static str, reason: String },
+    #[error("authentication required")]
+    Unauthenticated,
+    #[error("not permitted")]
+    Forbidden,
+    #[error("conflict: {message}")]
+    Conflict { message: String },
+    #[error("invalid reset token")]
+    InvalidResetToken,
+    #[error("rate limit exceeded")]
+    RateLimited { retry_after_seconds: i64 },
     #[error("service is not ready")]
     Unavailable,
     #[error("database operation failed")]
@@ -62,6 +72,12 @@ struct ProblemDetails {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let retry_after = match &self {
+            Self::RateLimited {
+                retry_after_seconds,
+            } => Some(*retry_after_seconds),
+            _ => None,
+        };
         let (status, code, title, detail, field) = match self {
             Self::NotFound => (
                 StatusCode::NOT_FOUND,
@@ -90,6 +106,43 @@ impl IntoResponse for ApiError {
                 "Validation failed",
                 reason,
                 Some(field),
+            ),
+            Self::Unauthenticated => (
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated".to_owned(),
+                "Authentication required",
+                "A valid session is required to access this resource.".to_owned(),
+                None,
+            ),
+            Self::Forbidden => (
+                StatusCode::FORBIDDEN,
+                "forbidden".to_owned(),
+                "Forbidden",
+                "This session is not permitted to perform that action.".to_owned(),
+                None,
+            ),
+            Self::Conflict { message } => (
+                StatusCode::CONFLICT,
+                "conflict".to_owned(),
+                "Conflict",
+                message,
+                None,
+            ),
+            Self::InvalidResetToken => (
+                StatusCode::BAD_REQUEST,
+                "invalid_reset_token".to_owned(),
+                "Invalid reset token",
+                "The reset token is invalid, expired or already used.".to_owned(),
+                None,
+            ),
+            Self::RateLimited {
+                retry_after_seconds,
+            } => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_requests".to_owned(),
+                "Too many requests",
+                format!("Retry after {retry_after_seconds} seconds."),
+                None,
             ),
             Self::Unavailable => (
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -131,6 +184,17 @@ impl IntoResponse for ApiError {
 
         let mut response = Json(problem).into_response();
         *response.status_mut() = status;
+        if let Some(seconds) = retry_after {
+            if let Ok(value) = header::HeaderValue::from_str(&seconds.max(1).to_string()) {
+                response.headers_mut().insert(header::RETRY_AFTER, value);
+            }
+        }
+        if status == StatusCode::UNAUTHORIZED {
+            response.headers_mut().insert(
+                header::WWW_AUTHENTICATE,
+                header::HeaderValue::from_static("Bearer"),
+            );
+        }
         response.headers_mut().insert(
             header::CONTENT_TYPE,
             header::HeaderValue::from_static("application/problem+json"),
@@ -153,4 +217,96 @@ fn internal_error() -> (
         "An unexpected error occurred.".to_owned(),
         None,
     )
+}
+
+impl From<LearningError> for ApiError {
+    fn from(error: LearningError) -> Self {
+        match error {
+            LearningError::SessionNotFound => Self::ResourceNotFound {
+                resource: "lesson_session",
+            },
+            LearningError::StepNotFound(_) => Self::ResourceNotFound {
+                resource: "lesson_step",
+            },
+            LearningError::Forbidden => Self::Forbidden,
+            LearningError::Invalid { field, reason } => Self::Validation { field, reason },
+            LearningError::Conflict(message) => Self::Conflict { message },
+            LearningError::NotActive => Self::Conflict {
+                message: "The lesson session is not active.".to_owned(),
+            },
+            LearningError::StepNotReady(_) => Self::Conflict {
+                message: "The lesson step is not ready for that action.".to_owned(),
+            },
+            LearningError::ContentUnavailable(message) => Self::Conflict { message },
+            LearningError::AnswerKeyUnavailable => Self::Conflict {
+                message: "The pinned lesson question is incomplete.".to_owned(),
+            },
+            LearningError::Unavailable(message) => {
+                tracing::error!(error = %message, "learning store unavailable");
+                Self::Unavailable
+            }
+            LearningError::Content(error) => Self::from(error),
+            LearningError::Storage(message) => {
+                tracing::error!(error = %message, "learning store operation failed");
+                Self::Conflict {
+                    message: "The lesson could not be updated.".to_owned(),
+                }
+            }
+        }
+    }
+}
+
+impl From<crate::content::ContentError> for ApiError {
+    fn from(error: crate::content::ContentError) -> Self {
+        use crate::content::ContentError;
+        match error {
+            ContentError::NotFound { .. } => Self::ResourceNotFound {
+                resource: "content_package",
+            },
+            ContentError::Invalid(message) => Self::Validation {
+                field: "content",
+                reason: message,
+            },
+            ContentError::Conflict(message) => Self::Conflict { message },
+            ContentError::Incomplete(message) => Self::Conflict { message },
+            ContentError::Unauthorized { .. } => Self::Forbidden,
+            ContentError::Repository(message) => {
+                tracing::error!(error = %message, "content repository failed");
+                Self::Unavailable
+            }
+            ContentError::Lifecycle(message) => Self::Conflict { message },
+            ContentError::ValidationFailed { errors } => Self::Validation {
+                field: "content",
+                reason: format!("content validation failed with {errors} error(s)"),
+            },
+            ContentError::HashMismatch { .. } => Self::Conflict {
+                message: "Content hash mismatch.".to_owned(),
+            },
+        }
+    }
+}
+
+impl From<AuthError> for ApiError {
+    fn from(error: AuthError) -> Self {
+        match error {
+            AuthError::InvalidCredentials => Self::Unauthenticated,
+            AuthError::Unauthenticated => Self::Unauthenticated,
+            AuthError::Forbidden => Self::Forbidden,
+            AuthError::InvalidResetToken => Self::InvalidResetToken,
+            AuthError::Validation { field, reason } => Self::Validation { field, reason },
+            AuthError::Conflict(message) => Self::Conflict {
+                message: message.to_owned(),
+            },
+            AuthError::RateLimited {
+                retry_after_seconds,
+            } => Self::RateLimited {
+                retry_after_seconds,
+            },
+            AuthError::Unavailable => Self::Unavailable,
+            AuthError::Internal(message) => {
+                tracing::error!(error = %message, "authentication operation failed");
+                Self::Unavailable
+            }
+        }
+    }
 }

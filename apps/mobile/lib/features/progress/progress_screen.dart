@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../features/onboarding/domain/onboarding_profile.dart';
@@ -142,19 +142,13 @@ class ProgressScreen extends StatelessWidget {
                 title: 'Understanding',
                 description: 'Can you explain the idea in your own words?',
               ),
-              Divider(
-                indent: QuiraSpacing.md,
-                endIndent: QuiraSpacing.md,
-              ),
+              Divider(indent: QuiraSpacing.md, endIndent: QuiraSpacing.md),
               _DimensionRow(
                 icon: Icons.extension_outlined,
                 title: 'Application',
                 description: 'Can you use it in a problem you have not seen?',
               ),
-              Divider(
-                indent: QuiraSpacing.md,
-                endIndent: QuiraSpacing.md,
-              ),
+              Divider(indent: QuiraSpacing.md, endIndent: QuiraSpacing.md),
               _DimensionRow(
                 icon: Icons.update_rounded,
                 title: 'Retention',
@@ -166,7 +160,8 @@ class ProgressScreen extends StatelessWidget {
         const SizedBox(height: QuiraSpacing.lg),
         const QuiraNotice(
           icon: Icons.timelapse_rounded,
-          message: 'Quira does not use streaks. Consistency only matters when '
+          message:
+              'Quira does not use streaks. Consistency only matters when '
               'it produces proof of learning.',
         ),
       ],
@@ -208,9 +203,7 @@ class _DimensionRow extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(title, style: QuiraType.titleMedium),
-                    ),
+                    Expanded(child: Text(title, style: QuiraType.titleMedium)),
                     const QuiraBadge(
                       label: 'Not started',
                       tone: QuiraBadgeTone.neutral,

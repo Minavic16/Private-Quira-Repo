@@ -1,9 +1,12 @@
 pub mod ai;
+pub mod auth;
 pub mod config;
+pub mod content;
 pub mod db;
 pub mod domain;
 pub mod error;
 pub mod http;
+pub mod learning;
 pub mod repository;
 pub mod state;
 pub mod telemetry;

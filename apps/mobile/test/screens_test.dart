@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quira_mobile/features/learn/learn_screen.dart';
 import 'package:quira_mobile/features/onboarding/domain/onboarding_profile.dart';
@@ -46,18 +46,16 @@ void main() {
     expect(find.byKey(const ValueKey('learn-CHEM')), findsOneWidget);
   });
 
-  testWidgets('Learn subject preview is explicit about missing lessons',
-      (tester) async {
+  testWidgets('Learn subject preview is explicit about missing lessons', (
+    tester,
+  ) async {
     await pumpQuira(tester, page(LearnScreen(profile: profile)));
 
     await tester.tap(find.byKey(const ValueKey('learn-PHY')));
     await tester.pumpAndSettle();
 
     expect(find.text('Physics'), findsWidgets);
-    expect(
-      find.textContaining('Your subject choice is saved'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Your subject choice is saved'), findsOneWidget);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
@@ -77,17 +75,15 @@ void main() {
     expect(find.text('0 of 4 subjects practised'), findsOneWidget);
   });
 
-  testWidgets('Profile shows the saved setup and opens editing',
-      (tester) async {
+  testWidgets('Profile shows the saved setup and opens editing', (
+    tester,
+  ) async {
     var edited = 0;
 
     await pumpQuira(
       tester,
       page(
-        ProfileScreen(
-          profile: profile,
-          onEditSetup: () async => edited += 1,
-        ),
+        ProfileScreen(profile: profile, onEditSetup: () async => edited += 1),
       ),
     );
 
@@ -107,8 +103,9 @@ void main() {
     expect(edited, 1);
   });
 
-  testWidgets('screens render at a compact width without overflow',
-      (tester) async {
+  testWidgets('screens render at a compact width without overflow', (
+    tester,
+  ) async {
     for (final screen in <Widget>[
       LearnScreen(profile: profile),
       ProgressScreen(profile: profile),

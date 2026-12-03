@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../features/onboarding/domain/subject_catalogue.dart';

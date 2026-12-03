@@ -1,7 +1,15 @@
 # ADR 0015 — JWT-Based Authentication and Authorization
 
-- **Status:** Proposed (2026-11-01) — **not approved; does not resolve O-002**
+- **Status:** Proposed (2026-11-01) — **not adopted**. O-002/D3 was resolved as a
+  direction by D-020/ADR 0016 on 2026-11-27.
 - **Deciders:** Quira engineering (proposal only; no approval recorded)
+
+> **Reconciliation note (2026-11-27):** This ADR is retained for history and is
+> not the approved authentication design. The owner approved native Rust
+> authentication with guest-first access, email/password accounts and opaque
+> hashed session tokens in D-020/ADR 0016. The JWT/HS256 access-token and
+> refresh-token proposal below was not adopted. Do not cite this document as an
+> approved decision or implement it without a new decision.
 
 ## Context
 
@@ -131,9 +139,10 @@ New tables/migrations needed:
 ### 11. ADR Status
 
 **This ADR is a proposal. It has not been approved and does not resolve O-002.**
-Authentication architecture and provider selection remain open (D3). The code
-paths and migrations described above do not exist in the repository, and no
-learner endpoint may be exposed on the basis of this document.
+O-002/D3 was subsequently resolved as a direction by D-020/ADR 0016, which does
+not adopt this JWT design. The code paths and migrations described above do not
+exist in the repository, and no learner endpoint may be exposed on the basis of
+this document.
 
 Before this proposal could be accepted, it must resolve at least:
 
@@ -148,9 +157,9 @@ Before this proposal could be accepted, it must resolve at least:
   currently published OpenAPI surface.
 
 **Related ADRs:** ADR 0008 (AI contracts and provider-independent harness), ADR
-0014 (UUIDv7 and idempotency), O-002 (authentication — **still open**), O-006
-(AI data handling — to be addressed separately), O-009 (Flutter platform
-scaffolding).
+0014 (UUIDv7 and idempotency), O-002 (authentication — resolved as a direction by
+D-020; this proposal was not adopted), O-006 (AI data handling — to be addressed
+separately), O-009 (Flutter platform scaffolding).
 
 **References:** `services/api/src/auth/` (to be created), `services/api/src/config.rs`,
 `services/api/src/error.rs`, `services/api/src/state.rs`, `argon2` crate, `jsonwebtoken`

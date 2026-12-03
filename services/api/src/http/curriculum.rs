@@ -17,7 +17,8 @@ use crate::{
 
 /// Curriculum references are public in Phase 2 because they contain no learner
 /// data. Learner, evidence and mastery routes remain unexposed until the
-/// authentication decision is approved.
+/// approved authentication direction (D-020) is implemented and ownership is
+/// enforced.
 
 #[derive(Debug, Serialize)]
 pub struct SubjectList {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 
@@ -22,8 +22,9 @@ class QuiraPage extends StatelessWidget {
       bottom: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final horizontal =
-              constraints.maxWidth >= 720 ? QuiraSpacing.xxxl : QuiraSpacing.lg;
+          final horizontal = constraints.maxWidth >= 720
+              ? QuiraSpacing.xxxl
+              : QuiraSpacing.lg;
           final maxWidth = constraints.maxWidth >= 1080 ? 880.0 : 760.0;
 
           return SingleChildScrollView(
@@ -77,9 +78,7 @@ class QuiraSectionHeader extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Expanded(
-              child: Text(title, style: QuiraType.headlineMedium),
-            ),
+            Expanded(child: Text(title, style: QuiraType.headlineMedium)),
             if (trailing != null) ...[
               const SizedBox(width: QuiraSpacing.sm),
               trailing!,
@@ -144,9 +143,9 @@ class QuiraNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground) = switch (tone) {
       QuiraNoticeTone.neutral => (
-          QuiraColors.surfaceSunken,
-          QuiraColors.inkSecondary,
-        ),
+        QuiraColors.surfaceSunken,
+        QuiraColors.inkSecondary,
+      ),
       QuiraNoticeTone.error => (QuiraColors.dangerSoft, QuiraColors.danger),
       QuiraNoticeTone.success => (QuiraColors.successSoft, QuiraColors.success),
     };
@@ -264,7 +263,8 @@ class _QuiraFocusRingState extends State<QuiraFocusRing> {
 
   @override
   Widget build(BuildContext context) {
-    final showRing = _focused &&
+    final showRing =
+        _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
     return Focus(
@@ -283,10 +283,7 @@ class _QuiraFocusRingState extends State<QuiraFocusRing> {
                   key: const ValueKey('quira-focus-ring'),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(widget.radius + 2),
-                    border: Border.all(
-                      color: QuiraColors.accent,
-                      width: 2,
-                    ),
+                    border: Border.all(color: QuiraColors.accent, width: 2),
                   ),
                 ),
               ),

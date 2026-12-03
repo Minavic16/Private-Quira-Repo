@@ -10,6 +10,10 @@ use crate::{error::ApiError, state::AppState};
 /// tests and future server adapters share exactly the same middleware.
 pub fn build(state: AppState) -> Router {
     Router::new()
+        .merge(crate::http::auth::routes())
+        .merge(crate::http::learning::routes())
+        .merge(crate::http::learning::delivery_routes())
+        .merge(crate::http::staff::routes())
         .route("/health/live", get(crate::http::health::live))
         .route("/health/ready", get(crate::http::health::ready))
         .route("/api/v1/meta", get(crate::http::meta::get))

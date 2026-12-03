@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../shared/widgets/exam_card.dart';
@@ -141,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     _editing
                                         ? 'Change your examination or subjects.'
                                         : 'Choose your examination and the subjects '
-                                            'you are preparing for.',
+                                              'you are preparing for.',
                                     style: QuiraType.bodyLarge,
                                   ),
                                   const SizedBox(height: QuiraSpacing.xxl),
@@ -255,9 +255,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text('Subjects', style: QuiraType.headlineMedium),
-            ),
+            Expanded(child: Text('Subjects', style: QuiraType.headlineMedium)),
             const SizedBox(width: QuiraSpacing.sm),
             AnimatedSwitcher(
               duration: QuiraMotion.scaled(context, QuiraMotion.fast),
@@ -265,7 +263,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 return ScaleTransition(
                   scale: Tween<double>(begin: 0.92, end: 1).animate(
                     CurvedAnimation(
-                        parent: animation, curve: QuiraMotion.enter),
+                      parent: animation,
+                      curve: QuiraMotion.enter,
+                    ),
                   ),
                   child: FadeTransition(opacity: animation, child: child),
                 );

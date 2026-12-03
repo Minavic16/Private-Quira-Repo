@@ -63,6 +63,8 @@ validated as a complete OpenAPI description.
 
 ## Current HTTP coverage
 
+Operational and curriculum:
+
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /api/v1/meta`
@@ -71,7 +73,48 @@ validated as a complete OpenAPI description.
 - `GET /api/v1/curriculum/topics/{topic_id}`
 - `GET /api/v1/curriculum/objectives/{objective_id}`
 - `GET /api/v1/curriculum/competencies`
-- Problem Details for 400, 404 and 503
 
-No learner, response, evidence, diagnosis, intervention, mastery or AI endpoint
-is contracted yet. Authentication is undecided (O-002).
+Authentication:
+
+- `POST /api/v1/auth/guest`
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/sign-in`
+- `POST /api/v1/auth/sign-out`
+- `GET /api/v1/auth/session`
+- `GET /api/v1/auth/sessions`
+- `DELETE /api/v1/auth/sessions/{session_id}`
+- `POST /api/v1/auth/guest/convert`
+- `POST /api/v1/auth/password/forgot`
+- `POST /api/v1/auth/password/reset`
+
+Learner delivery and Learning Engine:
+
+- `GET /api/v1/content/delivery`
+- `POST /api/v1/learning/sessions`
+- `GET /api/v1/learning/sessions/{session_id}`
+- `POST /api/v1/learning/sessions/{session_id}/baseline`
+- `GET /api/v1/learning/sessions/{session_id}/next`
+- `POST /api/v1/learning/sessions/{session_id}/responses`
+- `POST /api/v1/learning/sessions/{session_id}/steps/{step_id}/complete`
+- `POST /api/v1/learning/sessions/{session_id}/pause`
+- `POST /api/v1/learning/sessions/{session_id}/resume`
+- `POST /api/v1/learning/sessions/{session_id}/complete`
+- `GET /api/v1/learning/progress`
+
+Staff content workflow:
+
+- `GET /api/v1/staff/content/packages`
+- `POST /api/v1/staff/content/packages`
+- `GET /api/v1/staff/content/packages/{package_id}/versions/{version}`
+- `POST /api/v1/staff/content/packages/{package_id}/versions/{version}/approve`
+- `POST /api/v1/staff/content/packages/{package_id}/versions/{version}/release`
+- `POST /api/v1/staff/content/packages/{package_id}/versions/{version}/deprecate`
+
+All learner and staff routes declare `bearerAuth`. The learner id is derived
+from the session, never from the request. Staff publishing currently requires
+the `administrator` account role; no separate publisher role is provisioned.
+Learner schemas omit answer keys and acceptable-answer lists, and a single
+response is classified as `insufficient_evidence` rather than mastery.
+
+Problem Details cover 400, 401, 403, 404, 409, 422, 429 and 503. Live AI
+execution remains disabled pending O-006 and is not part of this contract.

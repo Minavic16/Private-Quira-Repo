@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quira_mobile/core/theme/quira_theme.dart';
 import 'package:quira_mobile/shared/widgets/quira_button.dart';
@@ -28,11 +28,12 @@ Future<void> pumpQuira(
     MaterialApp(
       theme: QuiraTheme.light,
       builder: (context, appChild) {
-        final data = MediaQuery.of(context).copyWith(
-          disableAnimations: disableAnimations,
-        );
+        final data = MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations);
         return MediaQuery(
-            data: data, child: appChild ?? const SizedBox.shrink());
+          data: data,
+          child: appChild ?? const SizedBox.shrink(),
+        );
       },
       home: child,
     ),

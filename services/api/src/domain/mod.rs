@@ -6,6 +6,7 @@
 
 pub mod assessment;
 pub mod audit;
+pub mod content;
 pub mod contracts;
 pub mod curriculum;
 pub mod diagnosis;

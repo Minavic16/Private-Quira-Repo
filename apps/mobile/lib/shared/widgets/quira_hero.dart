@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 
@@ -28,8 +28,9 @@ class QuiraHero extends StatelessWidget {
       child: Stack(
         children: [
           const Positioned.fill(
-            child:
-                IgnorePointer(child: CustomPaint(painter: _HeroOrbitPainter())),
+            child: IgnorePointer(
+              child: CustomPaint(painter: _HeroOrbitPainter()),
+            ),
           ),
           Padding(padding: padding, child: child),
         ],
@@ -56,18 +57,10 @@ class _HeroOrbitPainter extends CustomPainter {
 
     final dot = Paint()..style = PaintingStyle.fill;
     dot.color = QuiraColors.nightAccent.withValues(alpha: 0.55);
-    canvas.drawCircle(
-      Offset(size.width * 0.86, size.height * 0.38),
-      4.5,
-      dot,
-    );
+    canvas.drawCircle(Offset(size.width * 0.86, size.height * 0.38), 4.5, dot);
 
     dot.color = QuiraColors.onNight.withValues(alpha: 0.16);
-    canvas.drawCircle(
-      Offset(size.width * 0.76, size.height * 0.72),
-      2.5,
-      dot,
-    );
+    canvas.drawCircle(Offset(size.width * 0.76, size.height * 0.72), 2.5, dot);
 
     final arc = Paint()
       ..style = PaintingStyle.stroke
@@ -76,7 +69,9 @@ class _HeroOrbitPainter extends CustomPainter {
       ..color = QuiraColors.nightAccent.withValues(alpha: 0.24);
     canvas.drawArc(
       Rect.fromCircle(
-          center: Offset(size.width * 0.08, size.height * 0.9), radius: 74),
+        center: Offset(size.width * 0.08, size.height * 0.9),
+        radius: 74,
+      ),
       -math.pi * 0.75,
       math.pi * 0.7,
       false,

@@ -1,13 +1,17 @@
 # Quira — System Architecture
 
 **Status:** approved architecture direction; historical Phase 2 domain foundation
-implemented in source and SQL. This document describes design and intended
-boundaries; it is not proof that the design is integrated or verified. The
-authoritative current status is in [`README.md`](README.md). Last reviewed
-2026-11-27. Product requirements are in
-[`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). Decisions and their status are in
-[`DECISIONS.md`](DECISIONS.md). The domain model is documented in
-[`docs/domain/`](docs/domain/).
+implemented in source and SQL. The consolidated direction of 2026-11-27 approves
+native authentication, a governed Content Engine and a Learning Engine with a
+guided lesson runtime as design; **none of those three subsystems is
+implemented**. This document describes design and intended boundaries; it is not
+proof that the design is integrated or verified. The authoritative current
+status is in [`README.md`](README.md). Last reviewed 2026-11-27. Product
+requirements are in [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md). Decisions and
+their status are in [`DECISIONS.md`](DECISIONS.md). The domain model is documented
+in [`docs/domain/`](docs/domain/); the new contracts are in
+[`docs/content/`](docs/content/), [`docs/identity/`](docs/identity/) and
+[`docs/learning/`](docs/learning/).
 
 ---
 
@@ -29,6 +33,17 @@ authoritative current status is in [`README.md`](README.md). Last reviewed
    mesh, Kubernetes or event bus until there is evidence it is needed.
 6. **No premature packages.** Add a shared package or service only when a second
    real consumer exists.
+7. **Content is governed.** Published lessons, questions and assets are
+   versioned, provenance-bearing and immutable. The Content Engine owns
+   validation, approval, publishing and rollback; a learner session pins the
+   versions it uses.
+8. **Identity is guest-first and Quira-owned.** A learner can start without
+   registration; the canonical learner ID belongs to Quira, and provider
+   identities map to it rather than replacing it.
+9. **Learning state is domain-owned.** The Learning Engine owns lesson
+   progression and evidence-based decisions. AI may propose interpretations,
+   questions or interventions; it cannot publish content, write arbitrary
+   learner state or declare mastery.
 
 ---
 
@@ -63,6 +78,36 @@ Offline evaluation harness (evals/) ──► same contracts + adapters
 The React prototype under `apps/web-prototype` is outside this runtime. It is a
 design and interaction reference.
 
+### 2.1 Content, identity and learning boundaries
+
+The approved direction adds three first-class boundaries inside the same Rust
+process and PostgreSQL database. They are not microservices.
+
+```text
+Git-backed authoring ──► Content Engine ──► published, immutable packages
+                              │                        │
+                              │ provenance, approval   │ pinned versions
+                              ▼                        ▼
+                        PostgreSQL  ◄──────────  Learning Engine
+                              ▲                        │
+                              │                        │ responses/evidence
+                        Identity  ────────────────────┘
+                     (guest + accounts)          mastery decisions
+                              │
+                              ▼
+                         AI harness (proposal only)
+```
+
+| Boundary | Owns | Must not own |
+| --- | --- | --- |
+| Identity | Guest/account identity, sessions, credentials, authorization | Educational evidence or content |
+| Content Engine | Packages, provenance, validation, approval, publishing, delivery, rollback | Learner progression or AI decisions |
+| Learning Engine | Lesson runtime, baseline, evidence creation, mastery invocation, adaptation | Content authoring or provider calls |
+
+The existing Phase 2 domain model remains the shared educational vocabulary.
+These boundaries add workflows and storage; they do not replace the evidence,
+assessment, diagnosis or mastery contracts.
+
 ---
 
 ## 3. Monorepo structure
@@ -92,6 +137,11 @@ quira/
 ├── evals/                       Harness, datasets and reports (deferred; Stage 5)
 ├── docs/
 │   ├── adr/                     Architectural Decision Records
+│   ├── ai/                      AI harness and contract design
+│   ├── content/                 Content Engine specification
+│   ├── domain/                  Educational domain model
+│   ├── identity/                Authentication and identity specification
+│   ├── learning/                Learning Engine specification
 │   ├── phases/                  Historical phase records
 │   └── archive/                 Superseded documents
 ├── PROJECT_CONTEXT.md
@@ -136,18 +186,18 @@ modules marked *implemented* have code today.
 
 | Module | Responsibility | Must not own | Current code (Phase 2 baseline) |
 | --- | --- | --- | --- |
-| Identity and access | Accounts, sessions, tokens, authorization | Learner evidence rules | Not implemented |
+| Identity and access | Guest/account identity, sessions, credentials, authorization | Learner evidence rules | Approved direction; spec only; no code or tables |
 | Learner profiles | Goals, study configuration, preferences, accessibility settings | Assessment scoring | Table only |
 | Curriculum and CDG integration | Subjects, topics, objectives, prerequisites, provenance | Learner mastery claims | Implemented |
-| Content management | Lessons, media metadata, question authoring lifecycle, versioning | Runtime AI prompts | Question/version domain; no lesson or media |
-| Learning engine | Session orchestration, progression, next-action policy | Provider SDK calls | Session lifecycle only |
+| Content Engine | Structured packages, lessons/steps, media metadata, provenance, validation, approval, publishing, delivery, rollback | Learner progression or AI decisions | Question/version lifecycle only; no package, lesson, publishing or delivery workflow |
+| Learning Engine | Lesson runtime, baseline, progression, evidence creation, mastery invocation, next-action policy | Content authoring or provider SDK calls | Session lifecycle only; no lesson runtime |
 | Question and assessment engine | Item selection, response capture, deterministic grading, assessment definitions | Diagnosis prose | Definitions and response capture; no selection or grading |
 | Learner evidence | Evidence records, classifications, uncertainty, conflicting evidence | Model invocation | Implemented |
 | Diagnosis | Hypothesis generation and investigation workflow | Unvalidated permanent labels | Types and transitions; no workflow |
-| Adaptive questioning | Selection policy for the next informative question | Content authoring | Deferred |
+| Adaptive questioning | Selection policy for the next informative question | Content authoring | Part of the approved Learning Engine; no selection policy implemented |
 | Intervention | Hints, explanations, remediation, sequencing decisions | Direct model calls | Types and lifecycle; no delivery |
 | Mastery and progress | Objective-specific mastery dimensions, retention/transfer records | A single global percentage | Conservative evaluator implemented |
-| AI orchestration | Build permitted context, invoke contracts, validate outputs, persist traces | Educational policy definitions | Design spike only; module declared, compiles and mock-tested; no HTTP path |
+| AI orchestration | Build permitted context, invoke contracts, validate outputs, persist traces | Educational policy definitions, content publishing, learner-state authority or mastery claims | Design spike only; module declared, compiles and mock-tested; no HTTP path |
 | Model adapters | Provider-independent request/response mapping, retries, usage and cost | Learner state | Design spike only; `MockAdapter` only; module declared and mock-tested |
 | Model harness and evaluation | Dataset execution, comparison, quality and failure analysis | Production request path | Design spike only; in-memory store, no datasets or runs |
 | Escalation and routing | Capability-driven routing and escalation records | Unconditional “try a bigger model” | Design intent only; deferred |
@@ -199,10 +249,12 @@ workflow needs them. Do not create empty directories in advance.
   with a `count`; cursor pagination is deferred.
 - **Mutations:** idempotency keys are required for retryable offline sync. The
   domain input exists; learner mutation endpoints are not exposed until
-  authentication is approved.
-- **Auth:** bearer tokens over TLS. No authentication exists in Phase 2; no
-  learner endpoint is public. Only read-only curriculum reference data is
-  exposed because it contains no learner data.
+  authentication and ownership enforcement are implemented and verified.
+- **Auth:** opaque bearer session tokens over TLS, approved by D-020. Guest
+  access and email/password accounts are the approved direction; no
+  authentication code or route exists. No learner endpoint is public. Only
+  read-only curriculum reference data is exposed because it contains no learner
+  data.
 - **Deprecation:** announce in the contract, keep the old shape for at least one
   client release, and record the decision.
 
@@ -220,11 +272,17 @@ Current endpoints:
 | GET | `/api/v1/curriculum/competencies` | Competencies |
 
 Curriculum routes fail closed with `503 service_unavailable` when the repository
-is not configured. There are no learner, response, evidence, diagnosis,
-intervention or mastery endpoints.
+is not configured.
 
-The OpenAPI description for these endpoints is
-[`contracts/openapi/quira.v1.json`](contracts/openapi/quira.v1.json).
+The implemented HTTP surface also includes native authentication, learner
+content delivery, Learning Engine sessions and the staff Content Engine
+workflow. Learner and staff routes require a bearer session; staff publishing
+requires the `administrator` role. There is no generic diagnosis, intervention
+or mastery HTTP endpoint, and learner schemas omit answer keys.
+
+The OpenAPI description for the implemented endpoints is
+[`contracts/openapi/quira.v1.json`](contracts/openapi/quira.v1.json), with a
+human-readable coverage list in [`contracts/README.md`](contracts/README.md).
 
 ---
 
@@ -240,6 +298,10 @@ The OpenAPI description for these endpoints is
   findings, interventions, mastery evaluations, items, external references,
   status history and audit. Two views expose evidence summary and the latest
   mastery evaluation.
+- The current schema has **no** accounts, credentials, auth sessions, content
+  packages, lessons, lesson-step state or delivery manifests. Those require new
+  forward migrations; the existing domain migration must not be edited again.
+  See [`docs/MIGRATION_INTEGRITY.md`](docs/MIGRATION_INTEGRITY.md).
 - Connections use `deadpool-postgres` over `tokio-postgres` with rustls and
   webpki roots. Production requires TLS; local development may use the compose
   database.
@@ -276,9 +338,10 @@ The OpenAPI description for these endpoints is
   server-side evidence remains authoritative once synchronised.
 - Deterministic grading may run offline only for validated content and rules.
   AI-dependent interpretation is queued and clearly marked pending.
-- The sync engine that drains the outbox and resolves conflicts belongs to
-  Stage 3/4. The Dart schema and tests are authored but unverified because the
-  Flutter SDK is absent.
+- The Flutter sync path drains pending responses when the lesson screen loads,
+  preserves the learner ID and idempotency key, and stops on rejected or
+  conflicting responses for explicit handling. The Dart schema and tests now run
+  under Flutter 3.50.1; an Android build and device journey remain unverified.
 
 ### Object storage
 
@@ -326,6 +389,11 @@ Rules:
 - A model output is evidence for a decision, never the decision itself.
 - No AI call is simulated while offline.
 - Trace storage minimises student content and follows the retention policy.
+- AI cannot approve or publish content, mutate a published content version, write
+  arbitrary learner state, or declare mastery. Those are domain and human
+  authorities.
+- AI may propose an interpretation, diagnosis, question or intervention only
+  through a versioned contract with provenance and validation status.
 
 The independent harness lives in `evals/`. It runs the same contracts and
 adapters against versioned datasets, measures quality as well as cost/latency,
@@ -382,10 +450,17 @@ The mobile app is local-first for study:
 
 The historical Phase 2 work implemented steps 1 and 3 as schema foundations:
 cached curriculum, cached mastery criteria, a response outbox and sync cursors.
-Schema version 3 adds onboarding persistence. The server remains authoritative
-for evidence and mastery. The sync engine, conflict policy and step 6 are
-deferred to Stage 3/4; the full policy is recorded in `DECISIONS.md` (D-019,
-O-003).
+Schema version 4 adds delivery-manifest and lesson-state caches plus a
+`response_outbox.step_id` column while preserving existing data. The server
+remains authoritative for evidence and mastery. Pending responses are retried
+with their learner ID and idempotency key; rejected and conflicting responses are
+retained for explicit handling. Conflict policy beyond stop-and-report remains a
+Stage 4 decision; the full policy is recorded in `DECISIONS.md` (D-019, O-003).
+
+The Content Engine delivery manifest and the Learning Engine lesson runtime are
+implemented consumers of this offline foundation. Delivery manifests are cached
+and hash-pinned; queued responses carry the learner ID and client idempotency
+key. AI-dependent feedback is not simulated.
 
 ---
 
@@ -400,6 +475,10 @@ O-003).
 - Authentication and authorization arrive before any learner endpoint is
   public. Every query is scoped to the authenticated learner or an explicit
   staff role.
+- The approved auth direction uses Argon2id passwords, opaque hashed session
+  tokens, expiring/revocable sessions, rate limiting, enumeration protection,
+  single-use reset tokens, CSRF protection for cookie-backed browser requests
+  and audit events. See [`docs/identity/AUTHENTICATION.md`](docs/identity/AUTHENTICATION.md).
 - Input validation at the transport boundary and again in domain constructors.
 - Student data minimisation: collect what an educational decision needs, not
   everything a device can report.
@@ -463,11 +542,20 @@ executed here. Deployment steps and the pre-production checklist are in
 
 ---
 
-## 14. Implications for the future interactive classroom
+## 14. Guided lesson runtime and the future interactive classroom
 
-A future interactive classroom stage, beyond the current Stage 0–6 MVP sequence,
-will add persistent lesson sessions, diagrams, mathematical rendering, real-time
-interaction and teacher-like state. To keep that evolution possible:
+The approved MVP direction includes a guided, interactive lesson runtime, not
+only independent question practice. The Learning Engine specification defines
+structured instructional steps, visuals, worked examples, embedded questions,
+answer-responsive feedback, baseline assessment and adaptive progression. That
+runtime is implemented for synthetic pinned content: sessions, bounded baseline,
+deterministic feedback, branching, pause/resume, progress and append-only
+adaptation records. Production content and a full mastery-evaluation workflow
+remain missing.
+
+A later interactive classroom stage may add real-time transport, richer diagrams,
+mathematical manipulation and teacher-like state. To keep that evolution
+possible:
 
 - Lesson sessions must reference the same objectives, evidence and interventions
   as independent study.
@@ -479,8 +567,10 @@ interaction and teacher-like state. To keep that evolution possible:
   what the learner actually did.
 - The AI orchestration boundary must support streaming and multi-turn context
   without weakening contract validation.
+- Content used in a lesson must be a pinned, published version; real-time
+  interaction must not mutate it.
 
-No real-time infrastructure is introduced in Phase 2.
+No real-time infrastructure is introduced in the current stage.
 
 ---
 
@@ -492,7 +582,9 @@ No real-time infrastructure is introduced in Phase 2.
 | Flutter app | Local UI foundation plus SQLite schema v3; no backend client; not compiled or tested here |
 | Rust API | Implemented in source: config, TLS pool, migrations, health/meta, curriculum reads, errors, logs, graceful shutdown; format/check/Clippy/tests passed locally; no-database HTTP smoke passed, PostgreSQL-backed routes not run |
 | PostgreSQL schema | 30 domain tables plus two views; PGlite execution passed, native PostgreSQL not executed here |
-| Auth | Not implemented; learner endpoints deliberately absent; D3/O-002 open |
+| Auth | Approved direction (D-020/ADR 0016); no module, tables, routes or security scheme; learner endpoints deliberately absent |
+| Content Engine | Approved direction and specification (D-022/ADR 0017); existing question/version lifecycle only; no packages, lessons, publishing or delivery |
+| Learning Engine | Approved direction and specification (D-023/ADR 0018); session lifecycle only; no guided lesson runtime or baseline |
 | Learning domain | Types, invariants and schema implemented; no workflows |
 | Evidence and mastery | Conservative types and evaluator; no learner API |
 | AI adapters / orchestration / harness | Design and implementation spike; modules declared, compile and mock tests pass; no durable store, dataset or provider; deferred to Stage 5 |

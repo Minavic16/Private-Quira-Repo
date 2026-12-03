@@ -218,7 +218,7 @@ fn historical_supersession_and_session_links_stay_within_one_learner() {
 }
 
 #[test]
-fn open_api_document_is_valid_json_with_the_phase_two_surface() {
+fn open_api_document_is_valid_json_with_the_implemented_surface() {
     let document: Value = serde_json::from_str(OPENAPI).expect("OpenAPI document must be JSON");
 
     assert_eq!(document["openapi"], "3.1.0");
@@ -233,13 +233,35 @@ fn open_api_document_is_valid_json_with_the_phase_two_surface() {
         "/api/v1/curriculum/topics/{topic_id}",
         "/api/v1/curriculum/objectives/{objective_id}",
         "/api/v1/curriculum/competencies",
+        "/api/v1/auth/guest",
+        "/api/v1/auth/sign-in",
+        "/api/v1/auth/session",
+        "/api/v1/auth/sessions/{session_id}",
+        "/api/v1/auth/guest/convert",
+        "/api/v1/auth/password/forgot",
+        "/api/v1/auth/password/reset",
+        "/api/v1/content/delivery",
+        "/api/v1/learning/sessions",
+        "/api/v1/learning/sessions/{session_id}/next",
+        "/api/v1/learning/sessions/{session_id}/responses",
+        "/api/v1/learning/sessions/{session_id}/steps/{step_id}/complete",
+        "/api/v1/learning/sessions/{session_id}/pause",
+        "/api/v1/learning/sessions/{session_id}/resume",
+        "/api/v1/learning/sessions/{session_id}/complete",
+        "/api/v1/learning/progress",
+        "/api/v1/staff/content/packages",
+        "/api/v1/staff/content/packages/{package_id}/versions/{version}",
+        "/api/v1/staff/content/packages/{package_id}/versions/{version}/approve",
+        "/api/v1/staff/content/packages/{package_id}/versions/{version}/release",
+        "/api/v1/staff/content/packages/{package_id}/versions/{version}/deprecate",
     ] {
         assert!(paths.contains_key(path), "missing OpenAPI path: {path}");
     }
 
     let operation_ids: Vec<&str> = paths
         .values()
-        .filter_map(|item| item["get"]["operationId"].as_str())
+        .flat_map(|item| item.as_object().into_iter().flatten())
+        .filter_map(|(_, operation)| operation["operationId"].as_str())
         .collect();
     let unique: HashSet<&str> = operation_ids.iter().copied().collect();
     assert_eq!(
@@ -247,6 +269,33 @@ fn open_api_document_is_valid_json_with_the_phase_two_surface() {
         operation_ids.len(),
         "operationId values must be unique"
     );
+
+    let security_schemes = document["components"]["securitySchemes"]
+        .as_object()
+        .expect("securitySchemes must be an object");
+    assert_eq!(
+        security_schemes["bearerAuth"]["scheme"], "bearer",
+        "the API must declare the opaque bearer scheme"
+    );
+
+    for path in [
+        "/api/v1/auth/session",
+        "/api/v1/content/delivery",
+        "/api/v1/learning/sessions",
+        "/api/v1/learning/progress",
+        "/api/v1/staff/content/packages",
+    ] {
+        let operations = paths[path]
+            .as_object()
+            .expect("path item must be an object");
+        for (method, operation) in operations {
+            assert_eq!(
+                operation["security"],
+                serde_json::json!([{"bearerAuth": []}]),
+                "{method} {path} must require a bearer session"
+            );
+        }
+    }
 
     let schemas = document["components"]["schemas"]
         .as_object()
@@ -265,6 +314,18 @@ fn open_api_document_is_valid_json_with_the_phase_two_surface() {
         "ObjectiveDetail",
         "CompetencyList",
         "ProblemDetails",
+        "SessionGrant",
+        "SessionIdentity",
+        "Conversion",
+        "DeliveryManifest",
+        "LessonSession",
+        "StepView",
+        "NextStep",
+        "Submission",
+        "Progress",
+        "ContentPackage",
+        "PackageRecord",
+        "ReleaseRecord",
     ] {
         assert!(schemas.contains_key(schema), "missing schema: {schema}");
     }
@@ -294,6 +355,18 @@ fn open_api_document_is_valid_json_with_the_phase_two_surface() {
         "external_mappings",
     ] {
         assert!(required.contains(&field), "ObjectiveDetail needs {field}");
+    }
+
+    for learner_schema in ["QuestionView", "DeliveredPackage", "DeliveryManifest"] {
+        let properties = schemas[learner_schema]["properties"]
+            .as_object()
+            .expect("learner schema must have properties");
+        for forbidden in ["answer_key", "acceptable_answers"] {
+            assert!(
+                !properties.contains_key(forbidden),
+                "{learner_schema} must not expose {forbidden}"
+            );
+        }
     }
 }
 

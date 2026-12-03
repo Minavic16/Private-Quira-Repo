@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quira_mobile/features/onboarding/domain/onboarding_profile.dart';
 import 'package:quira_mobile/features/onboarding/domain/subject_catalogue.dart';
@@ -22,10 +22,7 @@ void main() {
   }) {
     return pumpQuira(
       tester,
-      QuiraShell(
-        profile: profile,
-        onEditSetup: onEditSetup ?? () async {},
-      ),
+      QuiraShell(profile: profile, onEditSetup: onEditSetup ?? () async {}),
       size: size,
     );
   }
@@ -52,8 +49,9 @@ void main() {
     expect(find.byType(QuiraNavRail), findsNothing);
   });
 
-  testWidgets('each destination selects its page and keeps the stack intact',
-      (tester) async {
+  testWidgets('each destination selects its page and keeps the stack intact', (
+    tester,
+  ) async {
     await pumpShell(tester);
 
     await tester.tap(nav('learn'));
@@ -76,8 +74,9 @@ void main() {
     expect(selectedIndex(tester), 0);
   });
 
-  testWidgets('switching destinations preserves Learn search state',
-      (tester) async {
+  testWidgets('switching destinations preserves Learn search state', (
+    tester,
+  ) async {
     await pumpShell(tester);
 
     await tester.tap(nav('learn'));
@@ -106,8 +105,9 @@ void main() {
     expect(find.byKey(const ValueKey('learn-CHEM')), findsNothing);
   });
 
-  testWidgets('Android back returns to Home before leaving the shell',
-      (tester) async {
+  testWidgets('Android back returns to Home before leaving the shell', (
+    tester,
+  ) async {
     await pumpShell(tester);
 
     await tester.tap(nav('progress'));
@@ -120,8 +120,9 @@ void main() {
     expect(selectedIndex(tester), 0);
   });
 
-  testWidgets('wide layout replaces the bottom bar with a rail',
-      (tester) async {
+  testWidgets('wide layout replaces the bottom bar with a rail', (
+    tester,
+  ) async {
     await pumpShell(tester, size: const Size(1000, 900));
 
     expect(find.byType(QuiraNavRail), findsOneWidget);
@@ -134,8 +135,9 @@ void main() {
     expect(find.text('Progress'), findsWidgets);
   });
 
-  testWidgets('profile edit setup action reaches the shell callback',
-      (tester) async {
+  testWidgets('profile edit setup action reaches the shell callback', (
+    tester,
+  ) async {
     var edits = 0;
     await pumpShell(tester, onEditSetup: () async => edits += 1);
 
@@ -150,32 +152,34 @@ void main() {
     expect(edits, 1);
   });
 
-  testWidgets('shell renders compact and text-scaled surfaces without overflow',
-      (tester) async {
-    for (final size in const [
-      Size(320, 568),
-      Size(360, 740),
-      Size(412, 915),
-    ]) {
-      await pumpShell(tester, size: size);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'overflow at $size');
-
-      for (final destination in ['learn', 'progress', 'profile']) {
-        await tester.tap(nav(destination));
+  testWidgets(
+    'shell renders compact and text-scaled surfaces without overflow',
+    (tester) async {
+      for (final size in const [
+        Size(320, 568),
+        Size(360, 740),
+        Size(412, 915),
+      ]) {
+        await pumpShell(tester, size: size);
         await tester.pumpAndSettle();
-        expect(
-          tester.takeException(),
-          isNull,
-          reason: 'overflow at $size on $destination',
-        );
-      }
-    }
+        expect(tester.takeException(), isNull, reason: 'overflow at $size');
 
-    await pumpShell(tester, size: const Size(360, 740));
-    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'overflow at 1.3x text');
-  });
+        for (final destination in ['learn', 'progress', 'profile']) {
+          await tester.tap(nav(destination));
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'overflow at $size on $destination',
+          );
+        }
+      }
+
+      await pumpShell(tester, size: const Size(360, 740));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'overflow at 1.3x text');
+    },
+  );
 }

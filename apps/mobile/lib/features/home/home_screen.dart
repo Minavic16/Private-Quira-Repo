@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../core/design/subject_visuals.dart';
@@ -26,8 +26,8 @@ class HomeScreen extends StatelessWidget {
     final greeting = hour < 12
         ? 'Good morning'
         : hour < 17
-            ? 'Good afternoon'
-            : 'Good evening';
+        ? 'Good afternoon'
+        : 'Good evening';
     final title = profile.hasName ? profile.name : 'Ready to learn';
     final phone = MediaQuery.sizeOf(context).width < 720;
     final subjects = profile.subjects;
@@ -109,16 +109,11 @@ class HomeScreen extends StatelessWidget {
           title: 'Your subjects',
           trailing: Text(
             '${subjects.length} for ${profile.exam.shortLabel}',
-            style: QuiraType.bodyMedium.copyWith(
-              color: QuiraColors.inkMuted,
-            ),
+            style: QuiraType.bodyMedium.copyWith(color: QuiraColors.inkMuted),
           ),
         ),
         const SizedBox(height: QuiraSpacing.md),
-        _SubjectGrid(
-          subjects: subjects,
-          onOpen: () => onNavigate(1),
-        ),
+        _SubjectGrid(subjects: subjects, onOpen: () => onNavigate(1)),
       ],
     );
   }
@@ -209,9 +204,7 @@ class _SubjectCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       'Open subject',
-                      style: QuiraType.bodySmall.copyWith(
-                        color: visual.deep,
-                      ),
+                      style: QuiraType.bodySmall.copyWith(color: visual.deep),
                     ),
                   ],
                 ),

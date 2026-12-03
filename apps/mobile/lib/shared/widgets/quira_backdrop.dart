@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 
@@ -38,10 +38,7 @@ class _QuiraBackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = QuiraColors.canvas,
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = QuiraColors.canvas);
 
     // Radius and anchors follow the shortest side so the composition keeps
     // its proportions from a 320px phone up to a wide desktop window.
@@ -108,11 +105,7 @@ class _QuiraBackdropPainter extends CustomPainter {
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
-    canvas.drawCircle(
-      Offset.zero,
-      radius,
-      Paint()..shader = shader,
-    );
+    canvas.drawCircle(Offset.zero, radius, Paint()..shader = shader);
     canvas.restore();
   }
 

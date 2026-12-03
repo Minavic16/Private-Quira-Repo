@@ -20,7 +20,7 @@ help:
 	@echo "  make api-run             Run the API (no database required for liveness)"
 	@echo "  make api-migrate         Apply PostgreSQL migrations (DATABASE_URL required)"
 	@echo "  make api-verify          Format check, check, clippy and tests"
-	@echo "  make api-test-db         Run the gated PostgreSQL contract test"
+	@echo "  make api-test-db         Run all gated PostgreSQL contract tests"
 	@echo ""
 	@echo "  make db-up               Start local PostgreSQL with Docker/Podman"
 	@echo "  make db-down             Stop local PostgreSQL"
@@ -63,7 +63,9 @@ api-test-db:
 		exit 1; \
 	}
 	cd services/api && QUIRA_REQUIRE_DATABASE_TESTS=1 \
-		CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) cargo test --locked --test postgres_contract
+		CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) cargo test --locked \
+		--test postgres_contract --test content_postgres \
+		--test auth_postgres --test learning_postgres
 
 api-verify: api-fmt-check api-check api-clippy api-test
 
@@ -92,7 +94,7 @@ ui-test:
 	cd apps/ui-prototype && npm test
 
 mobile-get:
-	cd apps/mobile && flutter pub get
+	cd apps/mobile && flutter pub get --enforce-lockfile
 
 mobile-analyze:
 	cd apps/mobile && flutter analyze

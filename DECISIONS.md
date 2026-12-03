@@ -164,8 +164,14 @@ security and privacy precedent that is hard to unwind.
 
 **Consequences:** The authentication mechanism must be decided before the first
 learner endpoint. CORS and rate limiting are not configured because there is no
-browser client for the API yet; this must be revisited. Authentication remains
-open (O-002/D3); Phase 2 therefore added no learner endpoints.
+browser client for the API yet; this must be revisited. Phase 2 therefore added
+no learner endpoints.
+
+**Status note (2026-11-27):** D-020 now approves the authentication architecture,
+so the decision prerequisite is satisfied as a direction. This decision remains
+in force operationally: no learner endpoint is exposed until authentication and
+ownership enforcement are implemented and verified. O-002 is resolved as a
+decision, not as implementation.
 
 ### D-011 — Temporary text wordmark
 
@@ -275,12 +281,16 @@ Learner, response, evidence, diagnosis, intervention and mastery endpoints remai
 unexposed.
 
 **Rationale:** Curriculum data contains no learner information and supports
-contract testing and future client development. Learner data requires the
-authentication and authorization decision (O-002), which is still open.
+contract testing and future client development. Learner data requires an
+authentication and authorization decision.
 
 **Consequences:** Repository coverage is intentionally narrow. Learner mutation
 contracts exist in the domain but have no HTTP adapter. Health and curriculum
 routes fail closed when dependencies are unavailable.
+
+**Status note (2026-11-27):** O-002 is resolved as a direction by D-020. The
+read-only surface remains correct until authentication, ownership enforcement
+and the native database gate are implemented and verified.
 
 **ADR:** [0012](docs/adr/0012-read-only-curriculum-api.md)
 
@@ -296,12 +306,161 @@ pretending the device can decide competence. A narrow cache and outbox is enough
 to validate the local shape before building synchronisation.
 
 **Consequences:** Cached curriculum uses local cascades because it is disposable.
-The outbox is not automatically reconciled; conflicts must be explicit. The sync
-engine and conflict algorithm are deferred. Schema version 3 adds onboarding
-persistence; this does not change the decision. The Dart schema is authored but
-unverified because the Flutter SDK is absent.
+The outbox is not automatically reconciled; conflicts must be explicit. Schema
+version 4 adds cached delivery manifests, cached lesson state and
+`response_outbox.step_id` while preserving existing data. The Flutter repository
+drains pending responses with the stored learner ID and idempotency key and
+retains rejected/conflicting rows for explicit handling. Full conflict
+resolution beyond stop-and-report remains deferred. The Dart schema and tests now
+run under Flutter 3.50.1.
 
 **ADR:** [0013](docs/adr/0013-sqlite-offline-foundation.md)
+
+### D-020 — Native Rust authentication with guest-first identity
+
+**Decision:** Quira implements authentication natively in the Rust backend.
+Learners may start as guests without registration. Registered accounts use email
+and password, with password recovery. Quira owns the canonical learner ID
+(UUIDv7); external or provider identities are linked through an explicit
+identity-mapping boundary. No managed authentication provider is required.
+
+Passwords are hashed with Argon2id. Session tokens are opaque, high-entropy
+values stored only as hashes; sessions expire and are revocable. Authentication
+endpoints are rate-limited and resistant to account enumeration. Password reset
+uses single-use, hashed, expiring tokens. State-changing browser requests are
+CSRF-protected. Authentication and account-security events are audited.
+
+**Rationale:** Guest-first entry removes registration friction and supports the
+local-first learning model. Native Rust keeps identity inside the existing
+deployable and avoids a provider dependency. Quira-owned learner IDs preserve
+learning records if an external identity provider is added later.
+
+**Consequences:** O-002/D3 is resolved as a direction, not as implementation.
+No authentication module, table, route or OpenAPI security scheme exists, so no
+learner endpoint may be exposed. ADR 0015 remains a non-adopted proposal; its
+JWT/HS256 proposal is not the approved token model. The detailed contract is in
+[`docs/identity/AUTHENTICATION.md`](docs/identity/AUTHENTICATION.md).
+
+**Approved:** 2026-11-27 by the repository owner's consolidated product and
+architecture direction. **ADR:** [0016](docs/adr/0016-native-authentication.md).
+
+### D-021 — Multi-subject MVP breadth
+
+**Decision:** The production MVP must demonstrate meaningful breadth across
+multiple subjects, not exhaustive depth in one subject. A one-subject MVP is
+rejected. Each included subject must support a coherent lesson-and-practice
+journey; a token sample is not breadth. Content coverage must be stated
+transparently, including what is and is not available.
+
+The exact subjects, topics, depth and MVP acceptance criteria remain owner
+decisions. This record does not approve any subject or curriculum source.
+
+**Rationale:** Quira's product claim is adaptive learning across an examination
+syllabus, not a single-topic demonstration. Breadth exposes content-model,
+delivery and assessment assumptions that a one-subject prototype can hide.
+
+**Consequences:** Stage 0 approval D2 is refined by this record. D6/O-010 still
+governs curriculum source, licensing, provenance and seed strategy. The Content
+Engine and Learning Engine must support multi-subject packaging and delivery.
+No subject is approved merely because it is named in planning material.
+
+**Approved:** 2026-11-27.
+
+### D-022 — Governed Content Engine with Git-backed authoring
+
+**Decision:** The Content Engine is a first-class Quira subsystem. It owns
+structured content packages, mandatory provenance, the lifecycle
+`draft → validated → approved → published → deprecated`, immutable published
+versions, session version pinning, scope-aware delivery, rollback, dependency
+management, content CI/CD and a Git-backed authoring source of truth.
+
+AI may draft, suggest or review content, but it cannot approve or publish it,
+mutate a published version, or bypass provenance and validation. The existing
+question/version lifecycle is a foundation, not the complete Content Engine.
+
+**Rationale:** A learner cannot learn from an empty or untraceable curriculum.
+Content needs the same explicit versioning, review and rollback discipline as
+code, and published content must remain stable for sessions already using it.
+
+**Consequences:** Publishing is a controlled operation, not a database edit.
+Published versions are immutable; corrections create new versions. Session
+records pin the exact content versions they used. D6/O-010 remains open for
+curriculum source, licensing and initial seed content. The contract, validation,
+lifecycle, migration, PostgreSQL adapter, CLI, staff HTTP workflow, learner
+delivery surface and learning-session pinning are implemented with synthetic
+fixtures. Production content, an approved rollback procedure, object storage and
+automated content CI remain missing. The detailed contract is in
+[`docs/content/CONTENT_ENGINE.md`](docs/content/CONTENT_ENGINE.md).
+
+**Approved:** 2026-11-27. **ADR:** [0017](docs/adr/0017-governed-content-engine.md).
+
+### D-023 — Learning Engine and guided interactive lesson runtime
+
+**Decision:** The Learning Engine owns session orchestration, topic-level
+baseline assessment, guided lesson-step progression, response capture, evidence
+creation, deterministic mastery evaluation and adaptive next-action policy.
+The Content Engine supplies pinned published content. AI may provide governed
+interpretations, diagnoses, question proposals and intervention proposals, but
+it does not own the lesson state machine, write arbitrary learner state or
+declare mastery.
+
+The learner experience is Dudely-inspired guided interactive teaching, without
+copying Dudely branding or content: structured instructional steps, visuals,
+worked examples, embedded questions, answer-responsive feedback and adaptive
+progression.
+
+**Rationale:** A lesson is an instructional workflow, not a chat transcript or a
+sequence of unrelated questions. Keeping the state machine in the domain makes
+the same evidence model usable for independent study, assessment, retention and
+future real-time teaching.
+
+**Consequences:** The MVP requires a minimal guided lesson runtime, not only a
+question list. Deterministic grading and feedback come first; AI-dependent
+interpretation remains queued and clearly marked when unavailable. A synthetic
+runtime now implements sessions, bounded baseline, next-step selection,
+deterministic feedback, branching, pause/resume, progress and append-only
+records under learner ownership. Production content and a full mastery-evaluation
+workflow remain open, as do the exact MVP acceptance criteria. The detailed
+contract is in [`docs/learning/LEARNING_ENGINE.md`](docs/learning/LEARNING_ENGINE.md).
+
+**Approved:** 2026-11-27. **ADR:** [0018](docs/adr/0018-learning-engine.md).
+
+### D-024 — Learning and assessment principles for the MVP
+
+**Decision:** The following principles are binding for the MVP and for later
+stages unless a new decision replaces them:
+
+- Assess a topic-level baseline before instruction; do not require an exhaustive
+  diagnostic.
+- Use at most three pre-instruction questions. Instruction and feedback follow.
+- Evaluate mastery from evidence, not exposure, completion or answer counts.
+- Keep competence separate from observed performance on a particular occasion.
+- Use Bloom's Revised Taxonomy as a classification of cognitive process, not as
+  a difficulty scale or a mastery percentage.
+- Keep task complexity separate from the learner's experienced difficulty.
+- Preserve diagnostic uncertainty; an incorrect answer is evidence to
+  investigate, not automatically a confirmed gap.
+- Teach progressively and make feedback respond to the learner's answer.
+- Use anchoring deliberately, state where an analogy fails, and de-anchor
+  explicitly.
+- Treat retention and transfer as separate evidence dimensions. Schedule
+  delayed retrieval at approximately two, three and four weeks after
+  instruction; exact scheduling is configurable and evidence-based.
+- Every assessment item must have an objective, an assessment purpose, an
+  intended evidence requirement and traceable conditions.
+- Do not present a single global mastery percentage, streak or engagement metric
+  as learning.
+
+**Rationale:** These principles prevent the product from drifting into a
+conventional CBT question bank or an AI chatbot that asserts learning without
+evidence.
+
+**Consequences:** Specifications and implementation must encode these rules or
+state a deliberate exception. Numerical knowledge tracing, item calibration and
+forgetting-curve modelling remain deferred until evaluation evidence justifies
+them. D-016 and the existing evidence/mastery contracts remain in force.
+
+**Approved:** 2026-11-27.
 
 ### Stage 0 remediation approvals — 2026-11-18
 
@@ -311,16 +470,19 @@ the related implementation work exists.
 | Approval | Decision | Status |
 | --- | --- | --- |
 | D1 | Accept the audit reconciliation and use it to correct documentation, subject to repository verification | Approved |
-| D2 | Adopt an MVP-first direction: the production MVP is a working learner-facing product, with acceptance criteria recorded, not assumed achieved | Approved |
+| D2 | Adopt an MVP-first direction: the production MVP is a working learner-facing product, with acceptance criteria recorded, not assumed achieved | Approved; refined 2026-11-27 by D-021 (multi-subject breadth, one-subject MVP rejected) |
+| D3 | Authentication architecture and provider | **Resolved 2026-11-27 by D-020** (native Rust, guest-first, email/password, Quira-owned learner IDs) |
 | D4 | Preserve the existing AI harness as a design/implementation spike; do not integrate, delete, rewrite or complete it during Stage 0 | Approved |
 | D5 | Database hardening is a prerequisite for learner write APIs | Approved |
 | D7 | Establish a reproducible CI and PostgreSQL verification baseline in the roadmap | Approved |
 | D8 | Adopt the corrected Stage 0–6 sequence with explicit exit conditions | Approved |
 
-The following remain open and must not be treated as resolved: D3
-(authentication architecture/provider), D6 (curriculum source, licensing and
-seed/import strategy), D9 (Android application ID and release signing) and D10
-(deployment platform).
+The following remain open and must not be treated as resolved: D6 (curriculum
+source, licensing and seed/import strategy), D9 (Android application ID and
+release signing), D10 (deployment platform), O-006 (AI data handling and
+retention), password-reset delivery and the exact MVP acceptance criteria. The
+Content Engine and Learning Engine architectures are approved by D-022 and D-023
+and have synthetic implementations; neither is production-ready.
 
 ---
 
@@ -371,8 +533,8 @@ when shared adapter/contract code has a second real consumer (Stage 5).
 ## Open and historical items
 
 Each item states its own status. O-001, O-004 and O-005 were resolved in Phase 2;
-O-003, O-008 and O-009 are only partially addressed; O-002, O-006, O-007 and
-O-010 remain open.
+O-002 was resolved as a direction by D-020 on 2026-11-27; O-003, O-008 and O-009
+are only partially addressed; O-006, O-007 and O-010 remain open.
 
 ### O-001 — Server ID strategy
 
@@ -381,18 +543,32 @@ with separate client idempotency keys.
 
 ### O-002 — Authentication and authorization
 
-**Recommendation:** Short-lived access tokens with refresh rotation; learner
-accounts identified by a verified phone number or email, with an explicit
+**Recommendation (historical):** Short-lived access tokens with refresh rotation;
+learner accounts identified by a verified phone number or email, with an explicit
 decision on which is primary for the Nigerian market. Evaluate a managed identity
 provider before building password storage. Roles: learner, content author,
 reviewer, administrator.
 
-**Status:** **Open** (D3). ADR
-[0015](docs/adr/0015-jwt-authentication.md) contains a JWT proposal but is not an
-approved decision and does not resolve this item. No authentication provider,
-protocol, token format or identity model has been selected.
+**Status:** **Resolved 2026-11-27 by D-020.** The approved direction is native
+Rust authentication, guest-first entry, email/password registration and
+recovery, Quira-owned learner IDs, and provider identity mapping. No managed
+authentication provider is required. Passwords use Argon2id; session tokens are
+opaque, hashed, expiring and revocable; reset tokens are single-use; auth
+endpoints are rate-limited and enumeration-resistant; browser state-changing
+requests are CSRF-protected; auth events are audited. See
+[`docs/identity/AUTHENTICATION.md`](docs/identity/AUTHENTICATION.md) and
+[ADR 0016](docs/adr/0016-native-authentication.md).
 
-**Decide in:** Stage 2 (approval D3). Blocks any learner endpoint.
+**Implementation status:** Implemented with synthetic tests. Auth tables, service,
+memory/PostgreSQL repositories, opaque hashed sessions, recovery/reset, guest
+conversion, rate limiting, audit events, bearer middleware, OpenAPI security and
+native PostgreSQL tests exist. Password-reset email delivery and production
+secret/TLS configuration remain owner-blocked. ADR
+[0015](docs/adr/0015-jwt-authentication.md) remains **Proposed** and is not the
+approved token model.
+
+**Decide in:** Resolved as a decision. Implementation is part of the Stage 2/3
+workstream.
 
 ### O-003 — Offline identity and sync conflict policy
 
@@ -434,7 +610,10 @@ where possible, document provider retention/training terms, and set a Quira
 retention period for traces. Require explicit consent before using learner work
 for evaluation datasets.
 
-**Status:** **Open.**
+**Status:** **Open.** No live provider call is authorized. The approved
+architecture also prohibits AI from publishing content, mutating published
+content versions, writing arbitrary learner state or declaring mastery (D-020 to
+D-024).
 
 **Decide in:** Before Stage 5 or any live provider call sends real learner data.
 
@@ -475,9 +654,13 @@ reviewed release-signing process before a release candidate.
 ### O-010 — Content licensing and official alignment
 
 **Recommendation:** Keep sample content clearly labelled. Do not claim JAMB or
-WAEC alignment until source provenance and permission are documented.
+WAEC alignment until source provenance and permission are documented. Select
+content for at least two subjects, in line with D-021, and state coverage
+transparently. The Content Engine architecture is approved by D-022, but it does
+not approve a source or licence.
 
-**Status:** **Open** (D6).
+**Status:** **Open** (D6). The required source, licence, provenance, subject and
+topic scope, seed/import strategy and approval ownership are not decided.
 
 **Decide in:** Stage 2 (D6), before any Stage 3 seed or production content import.
 
@@ -522,4 +705,7 @@ Rejected. The prototype remains a tested reference; Flutter is production
 | [0012](docs/adr/0012-read-only-curriculum-api.md) | Read-only curriculum API | Accepted |
 | [0013](docs/adr/0013-sqlite-offline-foundation.md) | SQLite offline foundation | Accepted |
 | [0014](docs/adr/0014-uuidv7-and-idempotency.md) | UUIDv7 and idempotency | Accepted |
-| [0015](docs/adr/0015-jwt-authentication.md) | JWT-based authentication (proposal) | Proposed — not approved; does not resolve O-002 |
+| [0015](docs/adr/0015-jwt-authentication.md) | JWT-based authentication (proposal) | Proposed — not adopted; reconciled by D-020/ADR 0016 |
+| [0016](docs/adr/0016-native-authentication.md) | Native authentication and guest-first identity | Accepted as direction 2026-11-27; implementation pending |
+| [0017](docs/adr/0017-governed-content-engine.md) | Governed Content Engine | Accepted as direction 2026-11-27; synthetic internal implementation 2026-11-29; production content, staff API, session pinning and native PostgreSQL verification pending |
+| [0018](docs/adr/0018-learning-engine.md) | Learning Engine and guided lesson runtime | Accepted as direction 2026-11-27; implementation pending |

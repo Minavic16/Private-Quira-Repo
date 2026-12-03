@@ -195,15 +195,16 @@ attributes run as mock-only tests within the 109 passing library tests.
 | Harness tests | **Passed**; mock-only, no network |
 | Experiment store | **In-memory store implemented**; no durable persistence |
 | Datasets and reports | **Absent**; `evals/README.md` is a placeholder |
-| Native PostgreSQL migration executed | 0 (PGlite only) |
-| Flutter/Dart tests | 0 (SDK absent) |
+| Native PostgreSQL migration executed | 5 migrations on PostgreSQL 18.2; gated suites pass (2026-12-03) |
+| Flutter/Dart tests | 97 passed, 4 skipped with Flutter 3.50.1 / Dart 3.14.0 (2026-12-03) |
 | Live model calls | 0 (no provider adapter) |
 
 ## 7. To Support Stage 5
 
 - Add durable `ExperimentStore` persistence.
 - Execute the migration and gated tests against disposable native PostgreSQL.
-- Decide D3/O-002 before learner data exists.
+- Implement the D-020/ADR 0016 authentication and ownership model before learner
+  data exists.
 - Decide O-006 before any provider call with real learner data.
 - Curate versioned datasets and run mock-only experiments before provider
   adapters.

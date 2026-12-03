@@ -3,8 +3,12 @@
 //! The domain never depends on SQL. Adapters implement these traits so the HTTP
 //! layer and future workflows can be tested without a database. Phase 2 exposes
 //! only read-only curriculum access; learner writes remain unexposed until the
-//! authentication decision is made.
+//! approved authentication direction (D-020) is implemented and ownership is
+//! enforced.
 
+pub mod auth;
+pub mod content;
+pub mod learning;
 pub mod postgres;
 
 use async_trait::async_trait;
@@ -80,4 +84,7 @@ pub trait CurriculumRepository: Send + Sync {
     ) -> Result<Vec<ExternalRefRecord>, RepositoryError>;
 }
 
+pub use auth::PostgresAuthRepository;
+pub use content::PostgresContentRepository;
+pub use learning::PostgresLearningRepository;
 pub use postgres::PostgresCurriculumRepository;

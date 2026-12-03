@@ -51,6 +51,13 @@ The architecture consists of five interconnected capabilities:
 - `DomainError::UnvalidatedAiConclusion` enforces that AI-generated conclusions
   require human validation.
 - Append-only semantics: corrections create superseding records, never overwrite.
+- AI cannot approve or publish content, mutate a published content version, write
+  arbitrary learner state, own the lesson state machine or declare mastery. These
+  are domain and human authorities. AI output is an input to a decision, never the
+  decision itself.
+- AI-generated or AI-edited content enters the Content Engine as a draft with
+  provenance. It remains provisional until it passes validation and human
+  approval; AI output is never a published package by itself.
 
 ### 2.4 Execution Observability
 - Model and provider identifiers recorded in every run (`ModelAdapter::provider()`,
@@ -156,34 +163,34 @@ mock-only tests: no test resolves a provider URL or sends learner data.
 
 | Claim | Current status |
 | --- | --- |
-| Harness modules compiled | **Yes.** `adapter.rs`, `experiment.rs` and `orchestration.rs` are declared in `ai/mod.rs`. |
-| `cargo test` AI results | **Passed as part of 109 library tests**; mock-only. |
+| Harness modules compiled | **Yes.** `adapter.rs`, `experiment.rs`, `governance.rs` and `orchestration.rs` are declared in `ai/mod.rs`. |
+| `cargo test` AI results | **Passed as part of the Rust suite**; mock-only. |
 | MockAdapter workflow tests | **Executed and passed.** |
-| Live provider behaviour | **Absent.** No provider adapter exists; no network call is made. |
+| Governance tests | **Executed and passed.** Fail-closed policy, timeout, bounded retry, fallback, structured-output validation, identifier rejection, redaction and metadata. |
+| Live provider behaviour | **Absent and disabled.** No provider adapter exists; no network call is made. |
 
 **Unverified or incomplete items:**
 - No durable experiment store, dataset, prompt set, evaluation report or provider
   call exists. The only store is in-memory.
-- Native PostgreSQL migration and the gated database test have not executed.
-- Flutter/Dart SDK absent; no Flutter/Dart tests run.
-- Authentication O-002/D3 open; no learner endpoints exposed.
-- O-006 AI data handling remains open; no live provider may receive learner data.
+- No live AI execution is permitted while O-006 is open; the governance layer
+  fails closed.
+- No production learner data path or AI-driven learner decision exists.
 
 ## 5. Known Limitations
 
-1. Native PostgreSQL migration (`20261030000200_domain_foundation.sql`) has not
-   run against a native server. PGlite execution covers DDL and triggers only.
-2. Flutter/Dart SDK absent; Dart code not compiled, analysed, formatted or tested.
-3. Authentication O-002/D3 open; no AI data path or learner data exists.
-4. No AI model provider has been contacted or verified. `MockAdapter` is the only
+1. No AI model provider has been contacted or verified. `MockAdapter` is the only
    adapter; provider capabilities and pricing are not verified.
-5. Full evaluation programme deliberately deferred (8 items).
-6. The harness is compiled and testable but not operational: no HTTP integration,
-   durable persistence or evaluation run. It is preserved for Stage 5.
+2. Full evaluation programme deliberately deferred (8 items).
+3. The harness is compiled and testable but not operational: no HTTP integration,
+   durable persistence, approved dataset or evaluation run. It is preserved for
+   Stage 5.
+4. Authentication and learner ownership are now implemented, but no AI context
+   carrying learner data may be enabled before O-006 approval.
 
 ## 6. To Support Stage 5 (after the MVP)
 
-- Resolve O-002/D3 (authentication/authorization) before learner data exists.
+- Implement the D-020/ADR 0016 authentication and ownership model before learner
+  data exists.
 - Resolve O-006 (AI provider data handling and retention) before any live call.
 - Resolve D10/O-007 (deployment platform) before production operation.
 - Add durable experiment persistence, datasets, prompts and mock-only evaluation.
@@ -203,5 +210,6 @@ mock-only tests: no test resolves a provider URL or sends learner data.
 - `services/api/src/ai/time.rs` — RFC 3339 formatting.
 - `services/api/src/ai/redact.rs` — secret redaction.
 - `docs/adr/0008-ai-contracts-and-harness.md` — original ADR.
-- `DECISIONS.md` — decision register; O-002, O-006, O-007 and O-010 remain open.
+- `DECISIONS.md` — decision register; O-006, O-007 and O-010 remain open; O-002 is
+  resolved as a direction by D-020.
 - `ROADMAP.md` — Stage 0–6 sequence and dependencies.

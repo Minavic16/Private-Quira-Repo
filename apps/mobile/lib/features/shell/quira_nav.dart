@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../shared/widgets/quira_brand.dart';
@@ -63,16 +63,18 @@ class QuiraNavRail extends StatelessWidget {
         decoration: BoxDecoration(
           color: QuiraColors.surface.withValues(alpha: 0.58),
           border: Border(
-            right: BorderSide(
-              color: QuiraColors.line.withValues(alpha: 0.55),
-            ),
+            right: BorderSide(color: QuiraColors.line.withValues(alpha: 0.55)),
           ),
         ),
         child: Column(
           children: [
             const Padding(
-              padding:
-                  EdgeInsets.fromLTRB(0, QuiraSpacing.lg, 0, QuiraSpacing.xxl),
+              padding: EdgeInsets.fromLTRB(
+                0,
+                QuiraSpacing.lg,
+                0,
+                QuiraSpacing.xxl,
+              ),
               child: QuiraWordmark(size: 19),
             ),
             for (var index = 0; index < QuiraDestination.values.length; index++)
@@ -155,8 +157,9 @@ class _NavItem extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: QuiraType.navLabel.copyWith(
                           color: foreground,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w600,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                           fontVariations: [
                             FontVariation('wght', selected ? 700 : 600),
                           ],
@@ -171,8 +174,9 @@ class _NavItem extends StatelessWidget {
                       height: 3,
                       decoration: const BoxDecoration(
                         color: QuiraColors.accent,
-                        borderRadius:
-                            BorderRadius.all(Radius.circular(QuiraRadius.pill)),
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(QuiraRadius.pill),
+                        ),
                       ),
                     ),
                 ],

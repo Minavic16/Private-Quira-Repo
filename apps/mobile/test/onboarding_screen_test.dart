@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quira_mobile/features/onboarding/domain/onboarding_profile.dart';
 import 'package:quira_mobile/features/onboarding/domain/subject_catalogue.dart';
@@ -71,8 +71,9 @@ void main() {
     expect(physics.required, isFalse);
   });
 
-  testWidgets('three JAMB optionals enable Continue and save completion',
-      (tester) async {
+  testWidgets('three JAMB optionals enable Continue and save completion', (
+    tester,
+  ) async {
     final repository = MemoryOnboardingRepository();
     OnboardingProfile? completed;
 
@@ -104,8 +105,9 @@ void main() {
     expect(repository.stored, completed);
   });
 
-  testWidgets('compulsory English refuses deselection with feedback',
-      (tester) async {
+  testWidgets('compulsory English refuses deselection with feedback', (
+    tester,
+  ) async {
     await pumpOnboarding(tester);
 
     await tapSubject(tester, 'ENG', settle: false);
@@ -129,8 +131,9 @@ void main() {
     expect(find.text('4 of 4 selected'), findsOneWidget);
   });
 
-  testWidgets('switching to WAEC adds Mathematics and preserves optionals',
-      (tester) async {
+  testWidgets('switching to WAEC adds Mathematics and preserves optionals', (
+    tester,
+  ) async {
     await pumpOnboarding(tester);
 
     await tapSubject(tester, 'PHY');
@@ -176,8 +179,9 @@ void main() {
     expect(mathematics.required, isTrue);
   });
 
-  testWidgets('edit mode pre-fills the profile and saves through a route',
-      (tester) async {
+  testWidgets('edit mode pre-fills the profile and saves through a route', (
+    tester,
+  ) async {
     final profile = OnboardingProfile(
       name: 'Ada',
       exam: Exam.jamb,
@@ -205,8 +209,9 @@ void main() {
     expect(repository.stored!.completed, isTrue);
   });
 
-  testWidgets('renders without overflow at realistic Android sizes',
-      (tester) async {
+  testWidgets('renders without overflow at realistic Android sizes', (
+    tester,
+  ) async {
     const sizes = [
       Size(320, 568),
       Size(360, 740),
@@ -239,18 +244,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the action bar does not cover the scrollable body',
-      (tester) async {
+  testWidgets('the action bar does not cover the scrollable body', (
+    tester,
+  ) async {
     await pumpOnboarding(tester);
     await tester.pumpAndSettle();
 
     final viewport = tester.getSize(find.byType(SingleChildScrollView));
     expect(viewport.height, greaterThan(500));
     expect(find.text("Let's get started"), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Subjects')).dy,
-      lessThan(844),
-    );
+    expect(tester.getTopLeft(find.text('Subjects')).dy, lessThan(844));
   });
 }
 

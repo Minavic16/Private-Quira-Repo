@@ -13,8 +13,8 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 class AppDatabase {
   AppDatabase._(this._database);
 
-  static const int schemaVersion = 3;
-  static const String schemaStage = 'phase_3_ui_foundation';
+  static const int schemaVersion = 4;
+  static const String schemaStage = 'phase_4_learning_integration';
 
   final sqflite.Database _database;
 
@@ -28,11 +28,8 @@ class AppDatabase {
     sqflite.DatabaseFactory? factory,
   }) async {
     final databaseFactory = factory ?? sqflite.databaseFactory;
-    final databasePath = path ??
-        p.join(
-          await databaseFactory.getDatabasesPath(),
-          databaseName,
-        );
+    final databasePath =
+        path ?? p.join(await databaseFactory.getDatabasesPath(), databaseName);
 
     final database = await databaseFactory.openDatabase(
       databasePath,
@@ -53,6 +50,7 @@ class AppDatabase {
     await _createPhaseOne(db);
     await _createPhaseTwo(db);
     await _createOnboarding(db);
+    await _createLearningIntegration(db);
 
     final now = DateTime.now().toUtc().toIso8601String();
     await db.insert('local_metadata', {
@@ -77,6 +75,9 @@ class AppDatabase {
     }
     if (oldVersion < 3 && newVersion >= 3) {
       await _createOnboarding(db);
+    }
+    if (oldVersion < 4 && newVersion >= 4) {
+      await _createLearningIntegration(db);
     }
 
     if (newVersion == schemaVersion) {
@@ -272,20 +273,40 @@ class AppDatabase {
     ''');
   }
 
+  /// Schema 4 stores only server-owned delivery data and the identifiers
+  /// needed to replay a queued learner response. It never stores answer keys,
+  /// mastery decisions or an AI conclusion.
+  static Future<void> _createLearningIntegration(sqflite.Database db) async {
+    await db.execute('''
+      CREATE TABLE cached_delivery_manifests (
+        scope_key TEXT PRIMARY KEY NOT NULL,
+        manifest_json TEXT NOT NULL,
+        content_hash TEXT NOT NULL,
+        cached_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE cached_lesson_states (
+        session_id TEXT PRIMARY KEY NOT NULL,
+        payload_json TEXT NOT NULL,
+        cached_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('ALTER TABLE response_outbox ADD COLUMN step_id TEXT');
+  }
+
   static Future<void> _setMetadata(
     sqflite.DatabaseExecutor db,
     String key,
     String value,
   ) async {
-    await db.insert(
-      'local_metadata',
-      {
-        'key': key,
-        'value': value,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
-      conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
-    );
+    await db.insert('local_metadata', {
+      'key': key,
+      'value': value,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
   }
 
   Future<String?> readMetadata(String key) async {
@@ -340,17 +361,13 @@ class AppDatabase {
     final now = DateTime.now().toUtc().toIso8601String();
 
     await _database.transaction((transaction) async {
-      await transaction.insert(
-        'onboarding_profile',
-        {
-          'id': 1,
-          'learner_name': name,
-          'exam_id': examId,
-          'completed': completed ? 1 : 0,
-          'updated_at': now,
-        },
-        conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
-      );
+      await transaction.insert('onboarding_profile', {
+        'id': 1,
+        'learner_name': name,
+        'exam_id': examId,
+        'completed': completed ? 1 : 0,
+        'updated_at': now,
+      }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
 
       await transaction.delete('onboarding_subjects');
       for (var position = 0; position < subjectCodes.length; position += 1) {
@@ -440,6 +457,7 @@ class AppDatabase {
     required String learningSessionId,
     String? assessmentSessionId,
     required String questionVersionId,
+    String? stepId,
     required int attemptNumber,
     String? responseText,
     List<String> selectedOptions = const [],
@@ -467,26 +485,24 @@ class AppDatabase {
     }
 
     final now = DateTime.now().toUtc().toIso8601String();
-    await _database.insert(
-      'response_outbox',
-      {
-        'id': localId,
-        'client_mutation_id': clientMutationId,
-        'learner_id': learnerId,
-        'learning_session_id': learningSessionId,
-        'assessment_session_id': assessmentSessionId,
-        'question_version_id': questionVersionId,
-        'attempt_number': attemptNumber,
-        'response_text': responseText,
-        'selected_options_json': jsonEncode(selectedOptions),
-        'self_reported_confidence': selfReportedConfidence,
-        'contract_version': contractVersion,
-        'state': 'pending',
-        'attempt_count': 0,
-        'created_at': now,
-        'updated_at': now,
-      },
-    );
+    await _database.insert('response_outbox', {
+      'id': localId,
+      'client_mutation_id': clientMutationId,
+      'learner_id': learnerId,
+      'learning_session_id': learningSessionId,
+      'assessment_session_id': assessmentSessionId,
+      'question_version_id': questionVersionId,
+      'step_id': stepId,
+      'attempt_number': attemptNumber,
+      'response_text': responseText,
+      'selected_options_json': jsonEncode(selectedOptions),
+      'self_reported_confidence': selfReportedConfidence,
+      'contract_version': contractVersion,
+      'state': 'pending',
+      'attempt_count': 0,
+      'created_at': now,
+      'updated_at': now,
+    });
   }
 
   Future<Map<String, Object?>?> readQueuedResponse(
@@ -606,16 +622,83 @@ class AppDatabase {
 
   Future<void> writeSyncCursor(String key, String? cursor) async {
     final now = DateTime.now().toUtc().toIso8601String();
-    await _database.insert(
-      'sync_state',
-      {
-        'key': key,
-        'cursor': cursor,
-        'last_synced_at': now,
-        'updated_at': now,
-      },
-      conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
+    await _database.insert('sync_state', {
+      'key': key,
+      'cursor': cursor,
+      'last_synced_at': now,
+      'updated_at': now,
+    }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
+  }
+
+  /// Caches the latest server delivery manifest for a scope. The cache is
+  /// disposable and is replaced atomically; content remains server-owned.
+  Future<void> cacheDeliveryManifest({
+    required String scopeKey,
+    required String manifestJson,
+    required String contentHash,
+  }) async {
+    await _database.insert('cached_delivery_manifests', {
+      'scope_key': scopeKey,
+      'manifest_json': manifestJson,
+      'content_hash': contentHash,
+      'cached_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
+  }
+
+  Future<Map<String, Object?>?> readCachedDeliveryManifest(
+    String scopeKey,
+  ) async {
+    final rows = await _database.query(
+      'cached_delivery_manifests',
+      where: 'scope_key = ?',
+      whereArgs: [scopeKey],
+      limit: 1,
     );
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<void> cacheLessonState({
+    required String sessionId,
+    required String payloadJson,
+  }) async {
+    await _database.insert('cached_lesson_states', {
+      'session_id': sessionId,
+      'payload_json': payloadJson,
+      'cached_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
+  }
+
+  Future<Map<String, Object?>?> readCachedLessonState(String sessionId) async {
+    final rows = await _database.query(
+      'cached_lesson_states',
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  /// Marks a response as permanently rejected by server validation. The local
+  /// answer is retained; it is never deleted or silently rewritten.
+  Future<void> markResponseRejected({
+    required String clientMutationId,
+    required String errorCode,
+    required String errorDetail,
+  }) async {
+    final updated = await _database.update(
+      'response_outbox',
+      {
+        'state': 'rejected',
+        'last_error_code': errorCode,
+        'last_error_detail': errorDetail,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'client_mutation_id = ?',
+      whereArgs: [clientMutationId],
+    );
+    if (updated == 0) {
+      throw StateError('No queued response for $clientMutationId');
+    }
   }
 
   Future<void> close() => _database.close();

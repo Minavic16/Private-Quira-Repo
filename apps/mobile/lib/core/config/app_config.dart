@@ -14,18 +14,18 @@ enum AppEnvironment {
       'staging' || 'stage' => AppEnvironment.staging,
       'production' || 'prod' => AppEnvironment.production,
       _ => throw ArgumentError.value(
-          value,
-          'QUIRA_ENV',
-          'expected development, staging or production',
-        ),
+        value,
+        'QUIRA_ENV',
+        'expected development, staging or production',
+      ),
     };
   }
 
   String get label => switch (this) {
-        AppEnvironment.development => 'Development',
-        AppEnvironment.staging => 'Staging',
-        AppEnvironment.production => 'Production',
-      };
+    AppEnvironment.development => 'Development',
+    AppEnvironment.staging => 'Staging',
+    AppEnvironment.production => 'Production',
+  };
 }
 
 class AppConfig {
@@ -78,10 +78,7 @@ class AppConfig {
   static AppConfig fromEnvironment() {
     return AppConfig(
       environment: AppEnvironment.parse(
-        const String.fromEnvironment(
-          'QUIRA_ENV',
-          defaultValue: 'development',
-        ),
+        const String.fromEnvironment('QUIRA_ENV', defaultValue: 'development'),
       ),
       apiBaseUrl: Uri.parse(
         const String.fromEnvironment(

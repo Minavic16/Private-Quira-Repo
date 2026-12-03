@@ -52,8 +52,8 @@ class OnboardingProfile {
   int get subjectCount => subjectCodes.length;
 
   List<Subject> get subjects => List<Subject>.unmodifiable(
-        subjectCodes.map(SubjectCatalogue.find).whereType<Subject>(),
-      );
+    subjectCodes.map(SubjectCatalogue.find).whereType<Subject>(),
+  );
 
   bool get isComplete => OnboardingRules.describe(exam, subjectCodes).complete;
 

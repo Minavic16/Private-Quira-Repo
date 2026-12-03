@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../core/design/subject_visuals.dart';
@@ -7,11 +7,7 @@ import '../../core/design/subject_visuals.dart';
 ///
 /// This replaces the old line-icon emblems so each subject owns its colour.
 class SubjectEmblem extends StatelessWidget {
-  const SubjectEmblem({
-    required this.code,
-    super.key,
-    this.size = 42,
-  });
+  const SubjectEmblem({required this.code, super.key, this.size = 42});
 
   final String code;
   final double size;

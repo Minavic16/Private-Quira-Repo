@@ -168,7 +168,8 @@ mock-only and make no network call.
 
 ## 8. To Support Stage 5
 
-- Decide D3/O-002 before learner data exists.
+- Implement the D-020/ADR 0016 authentication and ownership model before learner
+  data exists.
 - Resolve O-006 before any live provider call with learner data.
 - Implement concrete provider adapters without changing domain logic.
 - Verify provider capabilities and pricing from official documentation.

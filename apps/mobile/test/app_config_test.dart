@@ -22,10 +22,7 @@ void main() {
       final config = AppConfig.fromEnvironment();
 
       expect(config.environment, AppEnvironment.development);
-      expect(
-        config.apiBaseUrl.toString(),
-        'http://10.0.2.2:8080/api/v1',
-      );
+      expect(config.apiBaseUrl.toString(), 'http://10.0.2.2:8080/api/v1');
       expect(config.databaseName, AppConfig.defaultDatabaseName);
     });
 

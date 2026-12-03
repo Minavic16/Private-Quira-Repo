@@ -113,7 +113,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: "3.44.0"
+          flutter-version: "3.50.1"
           cache: true
       - run: flutter --version
       - run: flutter pub get --enforce-lockfile
@@ -131,3 +131,49 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate OpenAPI JSON
         run: python3 -m json.tool contracts/openapi/quira.v1.json > /dev/null
+      - name: Check OpenAPI and API versions agree
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          document = json.loads(pathlib.Path("contracts/openapi/quira.v1.json").read_text())
+          cargo = pathlib.Path("services/api/Cargo.toml").read_text()
+          version = re.search(r'^version = "([^"]+)"', cargo, re.MULTILINE).group(1)
+          assert document["info"]["version"] == version, (
+              f"OpenAPI {document['info']['version']} != Cargo {version}"
+          )
+          operation_ids = [
+              operation["operationId"]
+              for item in document["paths"].values()
+              for operation in item.values()
+              if isinstance(operation, dict) and "operationId" in operation
+          ]
+          assert len(operation_ids) == len(set(operation_ids)), "duplicate operationId"
+          print(f"OpenAPI {version}: {len(document['paths'])} paths, "
+                f"{len(operation_ids)} operations")
+          PY
+
+  operations:
+    name: Deployment and operations files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: bash -n scripts/backup-postgres.sh scripts/restore-postgres.sh
+      - name: Check the migration set is forward-only and ordered
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          files = sorted(pathlib.Path("services/api/migrations").glob("*.sql"))
+          assert files, "no migrations found"
+          names = [path.stem for path in files]
+          assert names == sorted(names), "migration filenames are not ordered"
+          seen = set()
+          for path in files:
+              text = path.read_text().lower()
+              for forbidden in ("drop database", "drop schema public cascade"):
+                  assert forbidden not in text, f"{path} contains {forbidden}"
+              version = path.stem
+              assert version not in seen, f"duplicate migration version {version}"
+              seen.add(version)
+          print(f"validated {len(files)} forward-only migration files")
+          PY

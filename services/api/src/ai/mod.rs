@@ -4,11 +4,12 @@
 //! beside the harness, agent and orchestration machinery, but provider wire
 //! formats stay inside adapter implementations. Nothing here exposes HTTP
 //! routes: internal AI capabilities remain unavailable until authentication
-//! (O-002) and AI data handling (O-006) are decided.
+//! (D-020) is implemented and AI data handling (O-006) is decided.
 
 pub mod adapter;
 pub mod error;
 pub mod experiment;
+pub mod governance;
 pub mod orchestration;
 pub mod redact;
 pub mod time;
@@ -24,6 +25,9 @@ pub use experiment::{
     ExperimentEvaluation, ExperimentId, ExperimentParameters, ExperimentRun, ExperimentStore,
     ExperimentValidation, InMemoryExperimentStore, ModelRef, RetryInfo, RunId, StoreError,
     SyntheticCase,
+};
+pub use governance::{
+    AiExecutionMetadata, AiGovernanceConfig, DataPolicyState, GovernedAiResult, GovernedAiService,
 };
 pub use orchestration::orchestrate_task;
 pub use usage::{ModelPricing, TokenUsage};

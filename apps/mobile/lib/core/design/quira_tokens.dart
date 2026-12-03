@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Quira's visual vocabulary.
 ///
@@ -96,37 +96,17 @@ abstract final class QuiraElevation {
   static const List<BoxShadow> flat = [];
 
   static const List<BoxShadow> soft = [
-    BoxShadow(
-      color: Color(0x0D30271F),
-      blurRadius: 24,
-      offset: Offset(0, 10),
-    ),
+    BoxShadow(color: Color(0x0D30271F), blurRadius: 24, offset: Offset(0, 10)),
   ];
 
   static const List<BoxShadow> card = [
-    BoxShadow(
-      color: Color(0x1430271F),
-      blurRadius: 32,
-      offset: Offset(0, 14),
-    ),
-    BoxShadow(
-      color: Color(0x0A30271F),
-      blurRadius: 4,
-      offset: Offset(0, 1),
-    ),
+    BoxShadow(color: Color(0x1430271F), blurRadius: 32, offset: Offset(0, 14)),
+    BoxShadow(color: Color(0x0A30271F), blurRadius: 4, offset: Offset(0, 1)),
   ];
 
   static const List<BoxShadow> floating = [
-    BoxShadow(
-      color: Color(0x2430271F),
-      blurRadius: 40,
-      offset: Offset(0, 18),
-    ),
-    BoxShadow(
-      color: Color(0x0F30271F),
-      blurRadius: 6,
-      offset: Offset(0, 2),
-    ),
+    BoxShadow(color: Color(0x2430271F), blurRadius: 40, offset: Offset(0, 18)),
+    BoxShadow(color: Color(0x0F30271F), blurRadius: 6, offset: Offset(0, 2)),
   ];
 }
 

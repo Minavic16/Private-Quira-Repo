@@ -321,12 +321,14 @@ later-stage contracts and evaluation; AI is deferred to Stage 5.
 | Response lifecycle and idempotency key | Implemented; library and edge-case tests passed 2026-11-24 |
 | Response interpretation type | Implemented; library and edge-case tests passed 2026-11-24 |
 | PostgreSQL tables and constraints | PGlite execution passed; native PostgreSQL execution pending |
-| Learner/assessment HTTP endpoints | Not implemented; authentication blocked |
+| Learner/assessment HTTP endpoints | Not implemented; native authentication approved but not built |
 | Deterministic grading | Not implemented |
 | AI interpretation | Not implemented |
 | Adaptive selection | Deferred beyond the MVP |
 | Flutter assessment UI | Not implemented |
 
 The OpenAPI document currently exposes only curriculum reference data. Learner,
-response and assessment mutations must wait for the authentication decision
-recorded in `DECISIONS.md` (O-002).
+response and assessment mutations must wait for the native authentication,
+ownership enforcement and Content/Learning Engine paths approved in
+`DECISIONS.md` (D-020, D-022, D-023). The direction is approved; the
+implementation does not exist.

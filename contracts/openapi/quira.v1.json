@@ -3,7 +3,7 @@
   "info": {
     "title": "Quira API",
     "version": "0.3.0",
-    "description": "Quira's versioned HTTP contract. Phase 2 exposes operational probes, service metadata and read-only curriculum reference data. Learner, evidence, diagnosis and mastery mutations remain unexposed until authentication and the Phase 3 workflows are approved."
+    "description": "Quira's versioned HTTP contract. It covers operational probes, service metadata, read-only curriculum reference data, native guest-first authentication, learner delivery and Learning Engine routes, and the authenticated staff content workflow. Every learner and staff route requires a bearer session; learner identity is derived from that session, never from the request body. Staff publishing is restricted to the administrator role until a separate publisher role is provisioned. Answer keys, acceptable-answer lists and mastery decisions are never returned to learners. Live AI execution remains disabled pending the O-006 decision."
   },
   "servers": [
     {
@@ -23,12 +23,30 @@
     {
       "name": "curriculum",
       "description": "Read-only curriculum reference data. Contains no learner data."
+    },
+    {
+      "name": "auth",
+      "description": "Guest-first accounts and bearer sessions."
+    },
+    {
+      "name": "delivery",
+      "description": "Released content manifests for authenticated learners."
+    },
+    {
+      "name": "learning",
+      "description": "Authenticated Learning Engine sessions, evidence and progress."
+    },
+    {
+      "name": "staff",
+      "description": "Authenticated content authoring, review and release workflow."
     }
   ],
   "paths": {
     "/health/live": {
       "get": {
-        "tags": ["health"],
+        "tags": [
+          "health"
+        ],
         "operationId": "getLiveness",
         "summary": "Report process liveness",
         "description": "Returns 200 when the process can serve HTTP. Does not check the database.",
@@ -48,7 +66,9 @@
     },
     "/health/ready": {
       "get": {
-        "tags": ["health"],
+        "tags": [
+          "health"
+        ],
         "operationId": "getReadiness",
         "summary": "Report dependency readiness",
         "description": "Returns 200 only when the database is configured and responds to a ping within the timeout. Otherwise returns 503 Problem Details.",
@@ -71,7 +91,9 @@
     },
     "/api/v1/meta": {
       "get": {
-        "tags": ["meta"],
+        "tags": [
+          "meta"
+        ],
         "operationId": "getServiceMetadata",
         "summary": "Report service and API versions",
         "responses": {
@@ -90,7 +112,9 @@
     },
     "/api/v1/curriculum/subjects": {
       "get": {
-        "tags": ["curriculum"],
+        "tags": [
+          "curriculum"
+        ],
         "operationId": "listCurriculumSubjects",
         "summary": "List curriculum subjects",
         "description": "Returns current, non-archived subjects. No learner data is returned. Curriculum records carry an alignment status so verified, inferred and unverified provenance remain distinguishable.",
@@ -116,7 +140,9 @@
     },
     "/api/v1/curriculum/subjects/{subject_id}": {
       "get": {
-        "tags": ["curriculum"],
+        "tags": [
+          "curriculum"
+        ],
         "operationId": "getCurriculumSubject",
         "summary": "Get a subject with its topic outline",
         "parameters": [
@@ -152,7 +178,9 @@
     },
     "/api/v1/curriculum/topics/{topic_id}": {
       "get": {
-        "tags": ["curriculum"],
+        "tags": [
+          "curriculum"
+        ],
         "operationId": "getCurriculumTopic",
         "summary": "Get a topic with its learning objectives",
         "parameters": [
@@ -188,7 +216,9 @@
     },
     "/api/v1/curriculum/objectives/{objective_id}": {
       "get": {
-        "tags": ["curriculum"],
+        "tags": [
+          "curriculum"
+        ],
         "operationId": "getCurriculumObjective",
         "summary": "Get an objective with prerequisites, mastery criteria and external mappings",
         "description": "Mastery criteria describe what evidence is required; they do not report a learner's mastery. External mappings expose CDG provenance and must not be treated as copied CDG records.",
@@ -225,7 +255,9 @@
     },
     "/api/v1/curriculum/competencies": {
       "get": {
-        "tags": ["curriculum"],
+        "tags": [
+          "curriculum"
+        ],
         "operationId": "listCurriculumCompetencies",
         "summary": "List competency definitions",
         "responses": {
@@ -244,6 +276,1339 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/guest": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "createGuestSession",
+        "summary": "Create a guest learner session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A new guest session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionGrant"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "registerAccount",
+        "summary": "Register an account without disclosing whether the address exists",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Registration accepted. The response is identical for existing and new addresses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-in": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "signIn",
+        "summary": "Sign in with email and password",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A bearer session. Failures are enumeration-resistant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionGrant"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-out": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "signOut",
+        "summary": "Revoke the current session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The current session was revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getCurrentSession",
+        "summary": "Read the authenticated session identity",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current session identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionIdentity"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "listSessions",
+        "summary": "List active sessions for the authenticated learner",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "revokeSession",
+        "summary": "Revoke one of the authenticated learner's sessions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The session was revoked."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/guest/convert": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "convertGuestSession",
+        "summary": "Attach an account to the current guest while preserving the learner id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertGuestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The guest was converted. Historical evidence remains attached to the same learner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "requestPasswordReset",
+        "summary": "Request a password reset without disclosing whether the address exists",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The request was accepted. The response does not disclose account existence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "resetPassword",
+        "summary": "Consume a single-use reset token and set a new password",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password was reset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/content/delivery": {
+      "get": {
+        "tags": [
+          "delivery"
+        ],
+        "operationId": "getContentDelivery",
+        "summary": "Resolve the released content manifest for a scope",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topic_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "objective_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schema_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The active release manifest. It contains no answer keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryManifest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "startLearningSession",
+        "summary": "Start or resume a lesson session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLessonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The lesson session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "getLearningSession",
+        "summary": "Read an owned lesson session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/baseline": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "submitLessonBaseline",
+        "summary": "Submit or explicitly skip the optional baseline",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaselineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The baseline result. A skipped baseline is not learner evidence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/next": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "getNextLearningStep",
+        "summary": "Read the next step and its progress context",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The next step. A completed or paused session has no step and an explicit next_action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/responses": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "submitLearningResponse",
+        "summary": "Submit one answer and receive deterministic feedback",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recorded evidence and feedback. A single answer is never mastery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/steps/{step_id}/complete": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "completeLearningStep",
+        "summary": "Mark a non-question step complete",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/StepId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The next step after completion.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/pause": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "pauseLearningSession",
+        "summary": "Pause a lesson session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/resume": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "resumeLearningSession",
+        "summary": "Resume a paused lesson session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/sessions/{session_id}/complete": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "completeLearningSession",
+        "summary": "Complete a lesson session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/learning/progress": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "operationId": "getLearningProgress",
+        "summary": "Read evidence counts by objective, not a mastery score",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence summary and its interpretation note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/content/packages": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "listContentPackages",
+        "summary": "List content packages visible to staff",
+        "parameters": [
+          {
+            "name": "subject_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "validated",
+                "approved",
+                "published",
+                "deprecated"
+              ]
+            }
+          },
+          {
+            "name": "package_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "topic_metadata",
+                "objective_set",
+                "lesson",
+                "assessment",
+                "remediation",
+                "asset_manifest"
+              ]
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching package records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackagesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "ingestContentPackage",
+        "summary": "Ingest and validate an authored content package",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestContentPackageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stored draft or validated record with its validation report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/content/packages/{package_id}/versions/{version}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "getContentPackage",
+        "summary": "Read one content package version",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PackageId"
+          },
+          {
+            "$ref": "#/components/parameters/PackageVersion"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The package record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/content/packages/{package_id}/versions/{version}/approve": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "approveContentPackage",
+        "summary": "Approve a validated package at an exact content hash",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PackageId"
+          },
+          {
+            "$ref": "#/components/parameters/PackageVersion"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The approved record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/content/packages/{package_id}/versions/{version}/release": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "releaseContentPackage",
+        "summary": "Publish an approved package into a delivery scope",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PackageId"
+          },
+          {
+            "$ref": "#/components/parameters/PackageVersion"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The active release and its sealed delivery manifest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/content/packages/{package_id}/versions/{version}/deprecate": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "deprecateContentPackage",
+        "summary": "Deprecate a published package",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PackageId"
+          },
+          {
+            "$ref": "#/components/parameters/PackageVersion"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeprecateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deprecated record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -279,6 +1644,46 @@
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      "SessionId": {
+        "name": "session_id",
+        "in": "path",
+        "required": true,
+        "description": "Opaque server-generated session identifier (UUID).",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "StepId": {
+        "name": "step_id",
+        "in": "path",
+        "required": true,
+        "description": "Lesson-local step identifier from the delivered package.",
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "PackageId": {
+        "name": "package_id",
+        "in": "path",
+        "required": true,
+        "description": "Server-generated content package identifier (UUID).",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "PackageVersion": {
+        "name": "version",
+        "in": "path",
+        "required": true,
+        "description": "Immutable content package version.",
+        "schema": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -322,13 +1727,67 @@
             }
           }
         }
+      },
+      "Unauthenticated": {
+        "description": "A valid bearer session is required. The response includes `WWW-Authenticate: Bearer`.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The authenticated account does not hold a role allowed to perform this action.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Too many attempts. Inspect `Retry-After` before retrying.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The request conflicts with current server state, for example a stale content hash or a duplicate idempotency key with different content.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "ValidationFailed": {
+        "description": "The request body or content package failed deterministic validation.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
       }
     },
     "schemas": {
       "Liveness": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["status", "service", "version"],
+        "required": [
+          "status",
+          "service",
+          "version"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -347,7 +1806,10 @@
       "Readiness": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["status", "database"],
+        "required": [
+          "status",
+          "database"
+        ],
         "properties": {
           "status": {
             "type": "string",
@@ -362,7 +1824,11 @@
       "ServiceMetadata": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["service", "version", "api_version"],
+        "required": [
+          "service",
+          "version",
+          "api_version"
+        ],
         "properties": {
           "service": {
             "type": "string",
@@ -381,7 +1847,13 @@
       "ProblemDetails": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["type", "title", "status", "detail", "code"],
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
         "description": "RFC 9457 Problem Details with a stable machine-readable code.",
         "properties": {
           "type": {
@@ -412,12 +1884,23 @@
       },
       "AlignmentStatus": {
         "type": "string",
-        "enum": ["verified", "inferred", "unverified"],
+        "enum": [
+          "verified",
+          "inferred",
+          "unverified"
+        ],
         "description": "Whether a curriculum relationship is directly supported, inferred, or not yet verified."
       },
       "CognitiveDemand": {
         "type": "string",
-        "enum": ["remember", "understand", "apply", "analyze", "evaluate", "create"],
+        "enum": [
+          "remember",
+          "understand",
+          "apply",
+          "analyze",
+          "evaluate",
+          "create"
+        ],
         "description": "Bloom's revised cognitive process. It is not a difficulty scale."
       },
       "MasteryDimension": {
@@ -461,18 +1944,27 @@
             "type": "string"
           },
           "exam_context": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "Examination context such as jamb_utme, when known."
           },
           "alignment_status": {
             "$ref": "#/components/schemas/AlignmentStatus"
           },
           "cdg_subject_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "External CDG subject identifier, when mapped."
           },
           "source_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           }
         }
@@ -501,7 +1993,10 @@
             "format": "uuid"
           },
           "parent_topic_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "code": {
@@ -521,7 +2016,10 @@
             "$ref": "#/components/schemas/AlignmentStatus"
           },
           "cdg_ref": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -574,14 +2072,23 @@
             "$ref": "#/components/schemas/AlignmentStatus"
           },
           "cdg_ref": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
       "Competency": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "code", "title", "description", "alignment_status"],
+        "required": [
+          "id",
+          "code",
+          "title",
+          "description",
+          "alignment_status"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -625,18 +2132,31 @@
           },
           "purpose": {
             "type": "string",
-            "enum": ["execute", "understand"]
+            "enum": [
+              "execute",
+              "understand"
+            ]
           },
           "scope": {
             "type": "string",
-            "enum": ["all_relevant_methods", "specific_method", "specific_task_model"]
+            "enum": [
+              "all_relevant_methods",
+              "specific_method",
+              "specific_task_model"
+            ]
           },
           "scope_ref": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "origin": {
             "type": "string",
-            "enum": ["asserted", "derived"]
+            "enum": [
+              "asserted",
+              "derived"
+            ]
           },
           "mapping_status": {
             "$ref": "#/components/schemas/AlignmentStatus"
@@ -680,7 +2200,10 @@
             "minimum": 1
           },
           "minimum_delay_seconds": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64",
             "description": "Required for retention criteria; null otherwise."
           },
@@ -724,7 +2247,10 @@
             "$ref": "#/components/schemas/AlignmentStatus"
           },
           "confidence": {
-            "type": ["number", "null"],
+            "type": [
+              "number",
+              "null"
+            ],
             "minimum": 0,
             "maximum": 1
           },
@@ -738,7 +2264,10 @@
       "SubjectList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["count", "subjects"],
+        "required": [
+          "count",
+          "subjects"
+        ],
         "properties": {
           "count": {
             "type": "integer",
@@ -755,7 +2284,10 @@
       "SubjectDetail": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["subject", "topics"],
+        "required": [
+          "subject",
+          "topics"
+        ],
         "properties": {
           "subject": {
             "$ref": "#/components/schemas/Subject"
@@ -771,7 +2303,10 @@
       "TopicDetail": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["topic", "objectives"],
+        "required": [
+          "topic",
+          "objectives"
+        ],
         "properties": {
           "topic": {
             "$ref": "#/components/schemas/Topic"
@@ -787,7 +2322,12 @@
       "ObjectiveDetail": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["objective", "prerequisites", "mastery_criteria", "external_mappings"],
+        "required": [
+          "objective",
+          "prerequisites",
+          "mastery_criteria",
+          "external_mappings"
+        ],
         "properties": {
           "objective": {
             "$ref": "#/components/schemas/LearningObjective"
@@ -815,7 +2355,10 @@
       "CompetencyList": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["count", "competencies"],
+        "required": [
+          "count",
+          "competencies"
+        ],
         "properties": {
           "count": {
             "type": "integer",
@@ -828,6 +2371,2251 @@
             }
           }
         }
+      },
+      "GuestRequest": {
+        "type": "object",
+        "description": "A guest session request. Guest creation is rate limited by client address.",
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional display name. It does not grant identity or account recovery."
+          }
+        }
+      },
+      "CredentialsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Account email address."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Account password. Values are never logged or returned."
+          }
+        }
+      },
+      "ConvertGuestRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password",
+          "idempotency_key"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email to attach to the existing learner."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Password for the new account."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Client-generated key making conversion retry-safe. The same key must be reused on retry."
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Account email address. The response is the same whether or not the address exists."
+          }
+        }
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Single-use password-reset token delivered out of band."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New account password."
+          }
+        }
+      },
+      "SessionGrant": {
+        "type": "object",
+        "description": "A newly issued bearer session. Returned once; the server keeps only a token hash.",
+        "additionalProperties": false,
+        "required": [
+          "learner_id",
+          "session_id",
+          "token",
+          "expires_at",
+          "guest"
+        ],
+        "properties": {
+          "learner_id": {
+            "type": "string",
+            "description": "Canonical server-owned learner identifier (UUID). Guest conversion preserves it."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "Session identifier (UUID)."
+          },
+          "token": {
+            "type": "string",
+            "description": "Opaque bearer token. Store only in platform secure storage; never log it."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 UTC session expiry."
+          },
+          "guest": {
+            "type": "boolean",
+            "description": "Whether the session is still a guest."
+          }
+        }
+      },
+      "SessionIdentity": {
+        "type": "object",
+        "description": "The authenticated session identity. The learner id is always derived from the bearer token.",
+        "additionalProperties": false,
+        "required": [
+          "learner_id",
+          "session_id",
+          "guest",
+          "roles",
+          "expires_at"
+        ],
+        "properties": {
+          "learner_id": {
+            "type": "string",
+            "description": "Canonical server-owned learner identifier (UUID)."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "Current session identifier (UUID)."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "description": "Account email when the learner is registered."
+          },
+          "guest": {
+            "type": "boolean",
+            "description": "Whether the learner is still a guest."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "learner",
+                "content_author",
+                "reviewer",
+                "administrator"
+              ]
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 UTC session expiry."
+          }
+        }
+      },
+      "SessionSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "created_at",
+          "last_seen_at",
+          "expires_at",
+          "guest"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "Session identifier (UUID)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "guest": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SessionsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessions"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionSummary"
+            }
+          }
+        }
+      },
+      "Conversion": {
+        "type": "object",
+        "description": "Guest conversion result. The learner id is preserved and historical evidence remains attached.",
+        "additionalProperties": false,
+        "required": [
+          "learner_id",
+          "account_id",
+          "email",
+          "guest"
+        ],
+        "properties": {
+          "learner_id": {
+            "type": "string",
+            "description": "The preserved learner identifier (UUID)."
+          },
+          "account_id": {
+            "type": "string",
+            "description": "The newly attached account identifier (UUID)."
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "guest": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Accepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "SignedOut": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "DeliveryScope": {
+        "type": "object",
+        "description": "The exact release scope requested by a client.",
+        "additionalProperties": false,
+        "required": [
+          "channel",
+          "locale",
+          "schema_version"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Release channel, for example stable."
+          },
+          "subject_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "topic_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "objective_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "locale": {
+            "type": "string",
+            "description": "BCP 47 locale, for example en-NG."
+          },
+          "schema_version": {
+            "type": "string",
+            "description": "Delivery manifest schema version."
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional client platform, for example android."
+          }
+        }
+      },
+      "DeliveredPackage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package_id",
+          "package_version",
+          "content_hash",
+          "package_kind",
+          "title",
+          "lesson_ids",
+          "question_version_ids",
+          "asset_ids"
+        ],
+        "properties": {
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the canonical package payload."
+          },
+          "package_kind": {
+            "type": "string",
+            "enum": [
+              "topic_metadata",
+              "objective_set",
+              "lesson",
+              "assessment",
+              "remediation",
+              "asset_manifest"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "lesson_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "question_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "asset_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DeliveredAsset": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "content_hash",
+          "media_type",
+          "byte_size",
+          "storage_key"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "storage_key": {
+            "type": "string"
+          }
+        }
+      },
+      "DeliveryManifest": {
+        "type": "object",
+        "description": "Released content for an exact scope. It contains no answer keys or mastery decisions.",
+        "additionalProperties": false,
+        "required": [
+          "manifest_version",
+          "release_id",
+          "channel",
+          "scope",
+          "generated_at",
+          "packages",
+          "assets",
+          "dependency_closure",
+          "content_hash"
+        ],
+        "properties": {
+          "manifest_version": {
+            "type": "string"
+          },
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DeliveryScope"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveredPackage"
+            }
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveredAsset"
+            }
+          },
+          "dependency_closure": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "content_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "StartLessonRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package_id",
+          "package_version",
+          "lesson_id"
+        ],
+        "properties": {
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lesson_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "study",
+              "practice",
+              "assessment",
+              "retention",
+              "transfer"
+            ]
+          }
+        }
+      },
+      "LessonSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "learner_id",
+          "package_id",
+          "package_version",
+          "package_content_hash",
+          "lesson_id",
+          "lesson_version",
+          "kind",
+          "runtime_status",
+          "baseline_status"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "learner_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "package_content_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "lesson_id": {
+            "type": "string"
+          },
+          "lesson_version": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "study",
+              "practice",
+              "assessment",
+              "retention",
+              "transfer"
+            ]
+          },
+          "runtime_status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "in_progress",
+              "paused",
+              "completed"
+            ]
+          },
+          "baseline_status": {
+            "type": "string"
+          },
+          "current_step_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "QuestionView": {
+        "type": "object",
+        "description": "A learner-facing question. Answer keys and acceptable answers are deliberately absent.",
+        "additionalProperties": false,
+        "required": [
+          "question_type",
+          "stem",
+          "cognitive_demand"
+        ],
+        "properties": {
+          "question_version_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single_choice",
+              "multiple_choice",
+              "short_answer",
+              "extended_response",
+              "numeric",
+              "other"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "cognitive_demand": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          }
+        }
+      },
+      "StepView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "step_index",
+          "step_type",
+          "purpose",
+          "objective_ids",
+          "required",
+          "status",
+          "attempt_count",
+          "hint_level",
+          "feedback_policy",
+          "asset_ids"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "step_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "step_type": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "objective_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hint_level": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "feedback_policy": {
+            "type": "string"
+          },
+          "asset_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcript": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NextStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session",
+          "reason",
+          "next_action"
+        ],
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/LessonSession"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "next_action": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "resume",
+              "complete",
+              "review_progress"
+            ]
+          }
+        }
+      },
+      "BaselineRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "boolean",
+            "description": "Explicitly records that the learner skipped the optional baseline. A skip is never evidence."
+          }
+        }
+      },
+      "BaselineResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "result",
+          "baseline_status",
+          "objective_ids",
+          "question_version_ids",
+          "rationale"
+        ],
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "baseline_status": {
+            "type": "string"
+          },
+          "objective_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "question_version_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rationale": {
+            "type": "string"
+          }
+        }
+      },
+      "ResponseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "idempotency_key"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "response_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selected_options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "self_reported_confidence": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Client-generated mutation id. Reusing it with the same content returns the original result."
+          }
+        }
+      },
+      "Feedback": {
+        "type": "object",
+        "description": "Deterministic feedback. A single answer is never classified as mastery.",
+        "additionalProperties": false,
+        "required": [
+          "answer_class",
+          "message",
+          "source"
+        ],
+        "properties": {
+          "answer_class": {
+            "type": "string",
+            "enum": [
+              "correct",
+              "incorrect",
+              "insufficient_evidence"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "ai",
+              "reviewed"
+            ]
+          }
+        }
+      },
+      "StepState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "status",
+          "attempt_count",
+          "hint_level"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hint_level": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Submission": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "response_id",
+          "evidence_id",
+          "feedback",
+          "step",
+          "session_status"
+        ],
+        "properties": {
+          "response_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feedback": {
+            "$ref": "#/components/schemas/Feedback"
+          },
+          "step": {
+            "$ref": "#/components/schemas/StepState"
+          },
+          "next_step_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "in_progress",
+              "paused",
+              "completed"
+            ]
+          }
+        }
+      },
+      "ObjectiveProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "objective_id",
+          "supporting_evidence",
+          "contradicting_evidence",
+          "inconclusive_evidence",
+          "distinct_sessions"
+        ],
+        "properties": {
+          "objective_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supporting_evidence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "contradicting_evidence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inconclusive_evidence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "distinct_sessions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mastery_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Progress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "objectives",
+          "note"
+        ],
+        "properties": {
+          "objectives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveProgress"
+            }
+          },
+          "note": {
+            "type": "string",
+            "description": "Explains that evidence counts are not a mastery score."
+          }
+        }
+      },
+      "License": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "identifier",
+          "note",
+          "redistribution_allowed"
+        ],
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "redistribution_allowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ActorRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor_id",
+          "role"
+        ],
+        "properties": {
+          "actor_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "author",
+              "reviewer",
+              "publisher",
+              "administrator"
+            ]
+          }
+        }
+      },
+      "SourceProvenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "publisher",
+          "version",
+          "retrieved_at",
+          "content_hash",
+          "license_note"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "license_note": {
+            "type": "string"
+          }
+        }
+      },
+      "AiAssistance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "model",
+          "prompt_version",
+          "contract_version",
+          "human_reviewed"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt_version": {
+            "type": "string"
+          },
+          "contract_version": {
+            "type": "string"
+          },
+          "human_reviewed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ExternalReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "system",
+          "external_id",
+          "mapping_status"
+        ],
+        "properties": {
+          "system": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "mapping_status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "inferred",
+              "unverified"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReviewRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor_id",
+          "role",
+          "reviewed_at",
+          "decision",
+          "notes"
+        ],
+        "properties": {
+          "actor_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "author",
+              "reviewer",
+              "publisher",
+              "administrator"
+            ]
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "changes_requested"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "PackageProvenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sources",
+          "authors",
+          "reviewers",
+          "redistribution_basis"
+        ],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceProvenance"
+            }
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActorRef"
+            }
+          },
+          "reviewers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActorRef"
+            }
+          },
+          "ai_assistance": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiAssistance"
+            }
+          },
+          "transformations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "redistribution_basis": {
+            "type": "string"
+          },
+          "external_references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalReference"
+            }
+          },
+          "review_history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewRecord"
+            }
+          }
+        }
+      },
+      "Dependency": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "package",
+              "subject",
+              "topic",
+              "objective",
+              "question_version",
+              "asset",
+              "schema"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccessibilityMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "summary"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "accommodations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CompletionPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion",
+          "notes"
+        ],
+        "properties": {
+          "criterion": {
+            "type": "string",
+            "enum": [
+              "viewed_required_steps",
+              "completed_required_steps",
+              "completed_required_checks"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "LessonPrerequisite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "objective",
+              "lesson"
+            ]
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "BranchCondition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "condition",
+          "target_step_id"
+        ],
+        "properties": {
+          "condition": {
+            "type": "string"
+          },
+          "target_step_id": {
+            "type": "string"
+          }
+        }
+      },
+      "LessonStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "step_type",
+          "purpose",
+          "objective_ids",
+          "required",
+          "feedback_policy"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "step_type": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "objective_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "evidence_intent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feedback_policy": {
+            "type": "string",
+            "enum": [
+              "none",
+              "correctness",
+              "answer_responsive"
+            ]
+          },
+          "asset_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcript": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch_conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchCondition"
+            }
+          },
+          "question_local_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Lesson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lesson_id",
+          "title",
+          "objective_ids",
+          "estimated_minutes",
+          "steps",
+          "accessibility",
+          "completion_policy"
+        ],
+        "properties": {
+          "lesson_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "objective_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "estimated_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LessonPrerequisite"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LessonStep"
+            }
+          },
+          "accessibility": {
+            "$ref": "#/components/schemas/AccessibilityMetadata"
+          },
+          "completion_policy": {
+            "$ref": "#/components/schemas/CompletionPolicy"
+          }
+        }
+      },
+      "FeedbackRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "answer_class",
+          "message"
+        ],
+        "properties": {
+          "answer_class": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "misconception_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "QuestionCriterion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dimension",
+          "criterion"
+        ],
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "conceptual_understanding",
+              "procedural_competence",
+              "application",
+              "analysis_reasoning",
+              "transfer",
+              "retention",
+              "independence_reliability"
+            ]
+          },
+          "criterion": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RemediationRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "remediation_id",
+          "objective_ids",
+          "description"
+        ],
+        "properties": {
+          "remediation_id": {
+            "type": "string"
+          },
+          "objective_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "lesson_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "QuestionDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "local_id",
+          "question_key",
+          "objective_id",
+          "assessment_purpose",
+          "expected_evidence",
+          "question_type",
+          "stem",
+          "acceptable_answers",
+          "answer_key",
+          "cognitive_demand",
+          "task_complexity",
+          "complexity_rationale",
+          "feedback",
+          "criteria"
+        ],
+        "properties": {
+          "local_id": {
+            "type": "string"
+          },
+          "question_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "question_key": {
+            "type": "string"
+          },
+          "objective_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assessment_purpose": {
+            "type": "string",
+            "enum": [
+              "diagnostic",
+              "formative",
+              "summative",
+              "retention",
+              "transfer"
+            ]
+          },
+          "expected_evidence": {
+            "type": "string"
+          },
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single_choice",
+              "multiple_choice",
+              "short_answer",
+              "extended_response",
+              "numeric",
+              "other"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "acceptable_answers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answer_key": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Authoring-only. Never returned by learner routes."
+          },
+          "cognitive_demand": {
+            "type": "string",
+            "enum": [
+              "remember",
+              "understand",
+              "apply",
+              "analyze",
+              "evaluate",
+              "create"
+            ]
+          },
+          "task_complexity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "complexity_rationale": {
+            "type": "string"
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackRule"
+            }
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionCriterion"
+            }
+          },
+          "remediation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RemediationRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ContentAsset": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "content_hash",
+          "media_type",
+          "byte_size",
+          "license_note",
+          "source_id",
+          "storage_key"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "duration_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcript": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license_note": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storage_key": {
+            "type": "string"
+          }
+        }
+      },
+      "ContentPackage": {
+        "type": "object",
+        "description": "An authored content package. Answer keys are authoring data and are not delivered to learners.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "package_id",
+          "package_version",
+          "package_kind",
+          "title",
+          "description",
+          "exam_context",
+          "subject_ids",
+          "topic_ids",
+          "objective_ids",
+          "locale",
+          "license",
+          "provenance",
+          "created_at"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "string"
+          },
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "package_kind": {
+            "type": "string",
+            "enum": [
+              "topic_metadata",
+              "objective_set",
+              "lesson",
+              "assessment",
+              "remediation",
+              "asset_manifest"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "exam_context": {
+            "type": "string"
+          },
+          "subject_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "topic_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "objective_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "locale": {
+            "type": "string"
+          },
+          "license": {
+            "$ref": "#/components/schemas/License"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/PackageProvenance"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            }
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lesson"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionDefinition"
+            }
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentAsset"
+            }
+          },
+          "remediation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RemediationRef"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "published_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deprecated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deprecation_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ValidationIssue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "path",
+          "message",
+          "severity"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ]
+          }
+        }
+      },
+      "ValidationReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package_id",
+          "package_version",
+          "schema_version",
+          "content_hash",
+          "validator_version",
+          "valid",
+          "issues"
+        ],
+        "properties": {
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "validator_version": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            }
+          }
+        }
+      },
+      "PackageRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package",
+          "status",
+          "created_by",
+          "updated_at"
+        ],
+        "properties": {
+          "package": {
+            "$ref": "#/components/schemas/ContentPackage"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "validated",
+              "approved",
+              "published",
+              "deprecated"
+            ]
+          },
+          "source_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "IngestResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record",
+          "validation"
+        ],
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/PackageRecord"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationReport"
+          }
+        }
+      },
+      "PackagesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "packages"
+        ],
+        "properties": {
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackageRecord"
+            }
+          }
+        }
+      },
+      "ApproveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_hash"
+        ],
+        "properties": {
+          "expected_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Content hash the reviewer inspected. A mismatch is rejected."
+          }
+        }
+      },
+      "ReleaseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "reason"
+        ],
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/DeliveryScope"
+          },
+          "git_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "release_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "DeprecateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "ReleaseRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "release_id",
+          "scope",
+          "package_id",
+          "package_version",
+          "content_hash",
+          "status",
+          "actor_id",
+          "created_at",
+          "manifest"
+        ],
+        "properties": {
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DeliveryScope"
+          },
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "superseded",
+              "rolled_back"
+            ]
+          },
+          "git_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/DeliveryManifest"
+          }
+        }
+      },
+      "ReleasedResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "release"
+        ],
+        "properties": {
+          "release": {
+            "$ref": "#/components/schemas/ReleaseRecord"
+          }
+        }
+      },
+      "IngestContentPackageRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package"
+        ],
+        "properties": {
+          "package": {
+            "$ref": "#/components/schemas/ContentPackage"
+          },
+          "source_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional source revision for audit."
+          }
+        }
+      },
+      "EmptyRequest": {
+        "type": "object",
+        "description": "An empty JSON object. Extra fields are rejected.",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Opaque session token issued by /api/v1/auth/guest, /sign-in or /guest/convert. Send it as `Authorization: Bearer <token>`. Tokens are stored hashed by the server and must be kept in platform secure storage."
       }
     }
   }

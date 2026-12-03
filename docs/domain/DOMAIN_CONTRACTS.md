@@ -342,9 +342,15 @@ The OpenAPI document is the authoritative HTTP shape:
 ### Deliberately unexposed
 
 There are no learner, session, response, evidence, diagnosis, intervention or
-mastery endpoints. D-010 and O-002 require an authentication and authorization
-decision before learner data is exposed. Read-only curriculum data contains no
-learner data and is allowed.
+mastery endpoints. D-010 and D-020 require authentication and ownership
+enforcement to be implemented and verified before learner data is exposed;
+D-020 resolves the auth direction but no auth code exists. Read-only curriculum
+data contains no learner data and is allowed.
+
+The Content Engine and Learning Engine contracts are specified in
+[`docs/content/CONTENT_ENGINE.md`](../content/CONTENT_ENGINE.md) and
+[`docs/learning/LEARNING_ENGINE.md`](../learning/LEARNING_ENGINE.md). They are
+not implemented and are not part of the current HTTP contract.
 
 ---
 

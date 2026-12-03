@@ -4,6 +4,12 @@
 - **Date:** 2026-10-30
 - **Deciders:** Quira engineering
 
+> **Status note (2026-11-27):** O-002/D3 is resolved as a direction by
+> D-020/ADR 0016. This ADR's operational rule still applies: no learner endpoint
+> is exposed until authentication, ownership enforcement and the database gate
+> are implemented and verified. The read-only curriculum surface remains
+> correct.
+
 ## Context
 
 Phase 2 needed a real HTTP contract and repository integration without exposing
@@ -30,7 +36,7 @@ resource-specific 404 codes.
 
 Do not expose learner, session, response, evidence, diagnosis, intervention or
 mastery endpoints. Their domain contracts may exist, but there is no HTTP adapter
-until authentication is approved.
+until authentication and ownership enforcement are implemented and verified.
 
 ## Consequences
 
@@ -52,7 +58,8 @@ until authentication is approved.
 
 - Keep learner workflows in the domain, ready for an authenticated application
   layer.
-- Record the auth decision explicitly in O-002.
+- Record the auth decision explicitly in O-002 (resolved as a direction by
+  D-020/ADR 0016).
 - Add integration tests when PostgreSQL and CI are available.
 
 ## Alternatives considered

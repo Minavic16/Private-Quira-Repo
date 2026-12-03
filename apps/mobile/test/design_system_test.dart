@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quira_mobile/core/design/quira_tokens.dart';
@@ -57,10 +57,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('quira-focus-ring')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('quira-focus-ring')), findsOneWidget);
     });
 
     testWidgets('disabled and loading buttons do not fire', (tester) async {
@@ -78,10 +75,7 @@ void main() {
               onPressed: () => taps += 1,
             ),
             const SizedBox(height: QuiraSpacing.sm),
-            QuiraButton(
-              label: 'Enabled',
-              onPressed: () => taps += 1,
-            ),
+            QuiraButton(label: 'Enabled', onPressed: () => taps += 1),
           ],
         ),
       );
@@ -99,11 +93,7 @@ void main() {
     testWidgets('exposes a semantic label for loading state', (tester) async {
       await pumpCentered(
         tester,
-        QuiraButton(
-          label: 'Continue',
-          loading: true,
-          onPressed: () {},
-        ),
+        QuiraButton(label: 'Continue', loading: true, onPressed: () {}),
       );
 
       expect(find.bySemanticsLabel('Continue, loading'), findsOneWidget);
@@ -111,8 +101,9 @@ void main() {
   });
 
   group('QuiraTextField', () {
-    testWidgets('wires the label, optional badge, hint and error',
-        (tester) async {
+    testWidgets('wires the label, optional badge, hint and error', (
+      tester,
+    ) async {
       await pumpCentered(
         tester,
         const QuiraTextField(
@@ -149,8 +140,9 @@ void main() {
   });
 
   group('SubjectTile', () {
-    testWidgets('marks required and selected subjects accessibly',
-        (tester) async {
+    testWidgets('marks required and selected subjects accessibly', (
+      tester,
+    ) async {
       var taps = 0;
       await pumpCentered(
         tester,
@@ -164,15 +156,18 @@ void main() {
 
       expect(find.text('English Language'), findsOneWidget);
       expect(find.text('Required'), findsOneWidget);
-      expect(find.bySemanticsLabel('English Language, required subject'),
-          findsOneWidget);
+      expect(
+        find.bySemanticsLabel('English Language, required subject'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byType(SubjectTile));
       expect(taps, 1);
     });
 
-    testWidgets('shows add and remove affordances for optional subjects',
-        (tester) async {
+    testWidgets('shows add and remove affordances for optional subjects', (
+      tester,
+    ) async {
       await pumpCentered(
         tester,
         Column(
@@ -198,8 +193,10 @@ void main() {
       expect(find.byIcon(Icons.add_rounded), findsOneWidget);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(find.text('Required'), findsNothing);
-      expect(tester.getSize(find.byType(SubjectTile).first).height,
-          greaterThanOrEqualTo(64));
+      expect(
+        tester.getSize(find.byType(SubjectTile).first).height,
+        greaterThanOrEqualTo(64),
+      );
     });
   });
 
@@ -259,10 +256,7 @@ void main() {
 
       await pumpCentered(
         tester,
-        const QuiraSegmentedRing(
-          value: 0.5,
-          child: Text('50%'),
-        ),
+        const QuiraSegmentedRing(value: 0.5, child: Text('50%')),
       );
 
       expect(find.bySemanticsLabel(RegExp('50 percent')), findsOneWidget);

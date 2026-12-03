@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 
@@ -40,8 +40,9 @@ class QuiraGlass extends StatefulWidget {
 }
 
 class _QuiraGlassState extends State<QuiraGlass> {
-  final ValueNotifier<Alignment> _specular =
-      ValueNotifier(const Alignment(-0.55, -0.85));
+  final ValueNotifier<Alignment> _specular = ValueNotifier(
+    const Alignment(-0.55, -0.85),
+  );
 
   @override
   void dispose() {
@@ -125,9 +126,7 @@ class _QuiraGlassState extends State<QuiraGlass> {
                   ),
                 ),
               Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(gradient: sheen),
-                ),
+                child: DecoratedBox(decoration: BoxDecoration(gradient: sheen)),
               ),
               if (widget.specular && !solid)
                 Positioned.fill(
@@ -198,10 +197,7 @@ const List<double> _glassMatrix = <double>[
 ];
 
 class _GlassEdgePainter extends CustomPainter {
-  const _GlassEdgePainter({
-    required this.borderColor,
-    required this.radius,
-  });
+  const _GlassEdgePainter({required this.borderColor, required this.radius});
 
   final Color borderColor;
   final double radius;
@@ -225,11 +221,7 @@ class _GlassEdgePainter extends CustomPainter {
     final top = Paint()
       ..color = Colors.white.withValues(alpha: 0.60)
       ..strokeWidth = 1;
-    canvas.drawLine(
-      Offset(radius, 1),
-      Offset(size.width - radius, 1),
-      top,
-    );
+    canvas.drawLine(Offset(radius, 1), Offset(size.width - radius, 1), top);
 
     final bottom = Paint()
       ..color = Colors.white.withValues(alpha: 0.14)
@@ -321,11 +313,7 @@ class QuiraAmbientGlow extends StatelessWidget {
 }
 
 class _Glow extends StatelessWidget {
-  const _Glow({
-    required this.color,
-    required this.size,
-    required this.opacity,
-  });
+  const _Glow({required this.color, required this.size, required this.opacity});
 
   final Color color;
   final double size;

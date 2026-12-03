@@ -275,7 +275,8 @@ orchestration tests are mock-only.
 
 ## 10. To Support Stage 5
 
-- Resolve D3/O-002 before learner data exists.
+- Implement the D-020/ADR 0016 authentication and ownership model before learner
+  data exists.
 - Configure escalation policies and targets for a real workload.
 - Implement concrete provider adapters and integration tests after O-006.
 - Add durable run persistence and document the escalation configuration format.

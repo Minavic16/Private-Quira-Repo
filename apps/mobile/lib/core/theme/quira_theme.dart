@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../design/quira_tokens.dart';
 
@@ -7,30 +7,31 @@ import '../design/quira_tokens.dart';
 /// immersive focus moments rather than a global dark mode.
 abstract final class QuiraTheme {
   static ThemeData get light {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: QuiraColors.brown,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: QuiraColors.accent,
-      onPrimary: QuiraColors.onAccent,
-      primaryContainer: QuiraColors.accentSoft,
-      onPrimaryContainer: QuiraColors.onAccent,
-      secondary: QuiraColors.brown,
-      onSecondary: QuiraColors.onBrown,
-      secondaryContainer: QuiraColors.brownSoft,
-      onSecondaryContainer: QuiraColors.brownDeep,
-      tertiary: QuiraColors.accent,
-      onTertiary: QuiraColors.onAccent,
-      surface: QuiraColors.surface,
-      onSurface: QuiraColors.ink,
-      onSurfaceVariant: QuiraColors.inkSecondary,
-      outline: QuiraColors.lineStrong,
-      outlineVariant: QuiraColors.line,
-      error: QuiraColors.danger,
-      onError: QuiraColors.onBrown,
-      errorContainer: QuiraColors.dangerSoft,
-      onErrorContainer: QuiraColors.brownDeep,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: QuiraColors.brown,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: QuiraColors.accent,
+          onPrimary: QuiraColors.onAccent,
+          primaryContainer: QuiraColors.accentSoft,
+          onPrimaryContainer: QuiraColors.onAccent,
+          secondary: QuiraColors.brown,
+          onSecondary: QuiraColors.onBrown,
+          secondaryContainer: QuiraColors.brownSoft,
+          onSecondaryContainer: QuiraColors.brownDeep,
+          tertiary: QuiraColors.accent,
+          onTertiary: QuiraColors.onAccent,
+          surface: QuiraColors.surface,
+          onSurface: QuiraColors.ink,
+          onSurfaceVariant: QuiraColors.inkSecondary,
+          outline: QuiraColors.lineStrong,
+          outlineVariant: QuiraColors.line,
+          error: QuiraColors.danger,
+          onError: QuiraColors.onBrown,
+          errorContainer: QuiraColors.dangerSoft,
+          onErrorContainer: QuiraColors.brownDeep,
+        );
 
     return ThemeData(
       useMaterial3: true,
@@ -81,9 +82,7 @@ abstract final class QuiraTheme {
           disabledBackgroundColor: QuiraColors.accentSoft,
           disabledForegroundColor: QuiraColors.inkMuted,
           textStyle: QuiraType.button,
-          shape: const RoundedRectangleBorder(
-            borderRadius: QuiraRadius.button,
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: QuiraRadius.button),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -91,9 +90,7 @@ abstract final class QuiraTheme {
           minimumSize: const Size(48, 48),
           foregroundColor: QuiraColors.brown,
           textStyle: QuiraType.labelLarge,
-          shape: const RoundedRectangleBorder(
-            borderRadius: QuiraRadius.button,
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: QuiraRadius.button),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(

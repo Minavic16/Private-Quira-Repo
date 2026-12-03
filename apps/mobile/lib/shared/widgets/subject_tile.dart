@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../features/onboarding/domain/subject_catalogue.dart';
@@ -23,8 +23,9 @@ class SubjectTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semanticsLabel =
-        required ? '${subject.title}, required subject' : subject.title;
+    final semanticsLabel = required
+        ? '${subject.title}, required subject'
+        : subject.title;
 
     return Semantics(
       container: true,
@@ -34,8 +35,8 @@ class SubjectTile extends StatelessWidget {
       hint: required
           ? 'Included for this examination and cannot be removed'
           : selected
-              ? 'Selected. Tap to remove'
-              : 'Tap to select',
+          ? 'Selected. Tap to remove'
+          : 'Tap to select',
       onTap: onTap,
       child: ExcludeSemantics(
         child: QuiraFocusRing(
@@ -55,23 +56,22 @@ class SubjectTile extends StatelessWidget {
                   vertical: compact ? 10 : 12,
                 ),
                 decoration: BoxDecoration(
-                  color:
-                      selected ? QuiraColors.accentSoft : QuiraColors.surface,
+                  color: selected
+                      ? QuiraColors.accentSoft
+                      : QuiraColors.surface,
                   borderRadius: QuiraRadius.hero,
                   border: Border.all(
                     color: selected
                         ? Colors.transparent
                         : QuiraColors.line.withValues(alpha: 0.7),
                   ),
-                  boxShadow:
-                      selected ? QuiraElevation.soft : QuiraElevation.flat,
+                  boxShadow: selected
+                      ? QuiraElevation.soft
+                      : QuiraElevation.flat,
                 ),
                 child: Row(
                   children: [
-                    SubjectEmblem(
-                      code: subject.code,
-                      size: compact ? 40 : 46,
-                    ),
+                    SubjectEmblem(code: subject.code, size: compact ? 40 : 46),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(

@@ -291,3 +291,55 @@ impl ModelAdapter for MockAdapter {
         Duration::from_secs(5)
     }
 }
+
+/// Delegate the adapter interface through `Arc` so a governed service can hold
+/// a primary and a fallback adapter with different concrete types.
+#[async_trait::async_trait]
+impl<T: ModelAdapter + ?Sized> ModelAdapter for std::sync::Arc<T> {
+    fn provider(&self) -> &'static str {
+        (**self).provider()
+    }
+
+    fn model(&self) -> &'static str {
+        (**self).model()
+    }
+
+    fn capabilities(&self) -> AdapterCapabilities {
+        (**self).capabilities()
+    }
+
+    async fn build_request(
+        &self,
+        prompt: &str,
+        history: &[(&str, Option<&str>)],
+        temperature: Option<f32>,
+        max_tokens: u32,
+    ) -> Result<AdapterRequest, AiError> {
+        (**self)
+            .build_request(prompt, history, temperature, max_tokens)
+            .await
+    }
+
+    async fn parse_response(&self, raw: &str) -> Result<AdapterResponse, (AiError, AdapterError)> {
+        (**self).parse_response(raw).await
+    }
+
+    async fn execute(
+        &self,
+        request: &AdapterRequest,
+    ) -> Result<AdapterResponse, (AiError, AdapterError)> {
+        (**self).execute(request).await
+    }
+
+    fn estimate_cost(&self, usage: TokenUsage) -> Option<f64> {
+        (**self).estimate_cost(usage)
+    }
+
+    fn is_retryable_error(&self, error: &AiError) -> bool {
+        (**self).is_retryable_error(error)
+    }
+
+    fn request_timeout(&self) -> Duration {
+        (**self).request_timeout()
+    }
+}

@@ -7,25 +7,44 @@ percentage.
 
 ## Current status — authoritative
 
-**Status as of 2026-11-27. Baseline commit
-`e1bf338d8dfb5e862a9ec206657f7ea303febbf1`, plus the Stage 1 engineering
-changes committed on 2026-11-27.** This section is the single authoritative statement of
-Quira's current implementation status. The [roadmap](ROADMAP.md) owns the
-development sequence, [decisions](DECISIONS.md) own decision status, and
-[architecture](ARCHITECTURE.md) owns the design. If another document disagrees
-with this section about *current* status, this section governs; historical phase
-records remain evidence of what was reported at the time.
+**Status as of 2026-12-03. Baseline commit
+`e1bf338d8dfb5e862a9ec206657f7ea303febbf1`, plus the committed Stage 1
+engineering changes of 2026-11-27 and the **uncommitted** authentication, Content
+Engine, Learning Engine and Flutter integration work described below.** This
+section is the single authoritative statement of Quira's current implementation
+status. The [roadmap](ROADMAP.md) owns the development sequence,
+[decisions](DECISIONS.md) own decision status, and [architecture](ARCHITECTURE.md)
+owns the design. If another document disagrees with this section about *current*
+status, this section governs; historical phase records remain evidence of what
+was reported at the time.
 
-**Position:** Stage 0 is complete. Stage 1 (reproducible engineering baseline) is
-**in progress and only partially verified**. The Rust API, the two web
-prototypes, the migration SQL and the database invariants have been executed in
-the current environment. Flutter/Android, the CI workflow and any deployment
-have **not** been executed. The repository owner reports manually verifying the
-PostgreSQL database on 2026-11-27; the exact commands and outputs were not
-captured in this repository. Quira is **not an MVP**, not a deployable learner
+**Position:** Stage 0 is complete. Stage 1 (reproducible engineering baseline) has
+native PostgreSQL 18.2 evidence and both Rust and Flutter checks executed
+locally; the GitHub Actions workflow and an Android build still have not run.
+Stage 2 is **partially resolved**: native authentication (D-020), the governed
+Content Engine (D-022) and the Learning Engine (D-023/D-024) now have executable
+implementations, but production content and several owner decisions are open.
+Curriculum source/licensing (D6/O-010), AI data handling (O-006), Android
+identity/signing (D9/O-009), deployment (D10/O-007), password-reset delivery and
+the exact MVP acceptance criteria remain open.
+
+The Rust API, PostgreSQL migrations, gated PostgreSQL tests, the two web
+prototypes and the database invariants have been executed in the current
+environment. The OpenAPI contract now covers authentication, learner delivery,
+Learning Engine and staff content routes. Flutter format, analysis and tests are
+recorded separately below; an Android build, the CI workflow and any deployment
+have **not** been executed. Quira is **not an MVP**, not a deployable learner
 product, and not an operating AI system.
 
-The implementation changes that produced this status are committed on
+The current implementation pass is **not committed** as of this review. It adds
+native authentication with guest conversion, the Content Engine staff workflow
+and learner delivery endpoint, the guided Learning Engine runtime, AI governance
+that fails closed, an expanded OpenAPI contract, Flutter API/auth/learning
+integration with an offline outbox, and deployment/backup documentation and
+scripts. It does **not** add production curriculum, a live AI provider,
+password-reset email delivery, release signing or a production deployment.
+
+The Stage 1 implementation changes that preceded this pass are committed on
 2026-11-27. The Stage 0 baseline
 `e1bf338 docs: complete Stage 0 truth reset` is unchanged. No push occurred.
 
@@ -44,53 +63,75 @@ The implementation changes that produced this status are committed on
 
 | Area | Implemented in repository | Integrated | Verified by execution | Current verdict |
 | --- | --- | --- | --- | --- |
-| Rust/Axum backend | Yes: process, configuration, telemetry, health/meta and curriculum reads | Partial: no production deployment | **Yes, locally:** Rust 1.100.0 format, check, Clippy, 126 non-database tests, clean `cargo audit` | Implemented; builds and unit/static tests pass |
-| HTTP API | 8 GET routes: liveness, readiness, metadata and five read-only curriculum endpoints | Partial: routes exist; no client consumes curriculum | **Yes, locally:** smoke-tested live/meta/readiness/curriculum/error responses and request-ID preservation | Read-only surface only; no learner writes |
-| PostgreSQL schema | Yes: 30 tables, 166 `CHECK` constraints, 78 foreign keys, 29 non-internal triggers, 100 indexes, 2 views | **No** — not applied to native PostgreSQL in the engineering environment | **Partial:** applied and exercised under PGlite PostgreSQL 18.7 (WASM); owner reports a manual PostgreSQL check on 2026-11-27 | Authored and substitution-tested; automated native PostgreSQL gate open |
-| Curriculum content | No seed, importer or production dataset | No | No | **Blocked by D6** (source, provenance, licensing, seed strategy) |
-| Authentication and ownership | None: no auth module, routes, dependencies, tables or OpenAPI security schemes | No | No | **Blocked by D3**; no learner endpoint may be exposed |
-| Learner write APIs | Domain types and schema only; no HTTP adapter, repository or workflow | No | No | Blocked by D3 and the native-database hardening gate |
-| Flutter application | Yes: local UI foundation, onboarding, shell, screens, design tokens, SQLite cache/outbox schema | **No** — no HTTP, auth or sync client | **No** — Flutter/Dart and Android SDK absent | Local-only UI foundation, unverified |
+| Rust/Axum backend | Yes: process, configuration, telemetry, health/meta, curriculum, authentication, Content Engine, Learning Engine and AI governance | Partial: no production deployment; AI execution fails closed | **Yes, locally:** Rust 1.100.0 format, check, Clippy and the full test suite, including gated native PostgreSQL tests | Implemented and locally verified; production blockers remain |
+| HTTP API | 34 OpenAPI paths: health/meta, curriculum, auth, learner delivery, Learning Engine and staff content workflow | Partial: OpenAPI and in-process HTTP tests; the Flutter client is locally verified but no device build exists | **Yes, locally:** route-level tests for auth, ownership, staff roles and learner writes; contract-surface assertions | Implemented; production exposure blocked by deployment and content decisions |
+| PostgreSQL schema | Yes: 56 base tables and 2 views after five forward migrations; 271 `CHECK` constraints, 114 foreign keys, 40 unique constraints, 58 non-internal triggers and 157 indexes | Yes, against the disposable native database; no production database | **Yes, locally:** all migrations applied to PostgreSQL 18.2; gated contract, content, auth and learning tests passed; backup/restore rehearsal passed | Authored and natively verified; production migration approval still required |
+| Curriculum content | No seed, importer or production dataset | No | No | **Blocked by D6/O-010** (source, provenance, licensing, seed strategy); D-021 requires multi-subject breadth |
+| Content Engine | Yes: canonical package contract, validation, lifecycle, forward migration, PostgreSQL/in-memory adapters, operator CLI, staff HTTP workflow and learner delivery query | Yes: staff and learner routes are wired | **Yes, locally:** unit, CLI, migration-contract, content HTTP and native PostgreSQL tests passed | Implemented with synthetic fixtures; production content blocked by D6/O-010 |
+| Authentication and ownership | Yes: guest-first auth, registration, sign-in/out, session listing/revocation, guest conversion, password recovery/reset, Argon2id hashes, hashed tokens, rate limiting, audit events and bearer enforcement | Yes: learner and staff routes use the session identity; staff publishing requires `administrator` | **Yes, locally:** unit and native PostgreSQL auth tests passed | Implemented; password-reset delivery and production secret/email providers remain owner-blocked |
+| Learning Engine | Yes: session lifecycle, baseline, next-step selection, deterministic feedback, branching, step completion, pause/resume, progress, ownership and append-only records | Yes: content delivery and HTTP learner routes use the service | **Yes, locally:** unit, HTTP and native PostgreSQL learning tests passed | Implemented with synthetic content; single responses are `insufficient_evidence`, never mastery |
+| Learner write APIs | Yes: authenticated session creation, baseline, next step, response submission, step completion, pause/resume/complete and progress | Yes: bearer ownership plus idempotency keys | **Yes, locally:** HTTP and native PostgreSQL tests cover ownership, idempotency and append-only guards | Implemented; production use still depends on D6/O-010 and deployment |
+| Flutter application | Yes: API client, secure session storage, guest/auth flows, delivery cache, lesson runtime, response outbox and schema-v4 migration | Yes: shell and Learn flow call the API repository | **Yes, locally:** Flutter 3.50.1 / Dart 3.14.0 format, analyze and 97 tests passed (4 screenshot tests skipped); no Android build | Integrated and locally verified; release candidate blocked by Android/device and backend content/deployment decisions |
 | Web prototypes | Yes: static HTML/CSS/JS UI reference and earlier React prototype | **No** — neither calls the API | **Yes, locally:** React 40/40 tests plus typecheck/build; static UI 32/32 tests | Design references, not production |
-| AI harness | Yes: modules declared in the Rust build; mock adapter, orchestration and in-memory experiment store | **No** — no HTTP path, persistent store or provider | **Yes for compilation and mock tests:** included in the 109 unit tests; 22 AI test attributes | Implemented spike; **deferred** by D4 until Stage 5 |
-| CI | Rust+PostgreSQL, React, static UI, Flutter and contract jobs; dependency audits | Partial; workflow not executed | **No** — workflow never run | Authored Stage 1 baseline; not proven |
-| Deployment | Documentation only; local compose file | No | No | **Blocked by D10** (platform) |
+| AI harness | Yes: mock adapter, orchestration, in-memory experiment store and fail-closed governance | **No** — no live provider or learner-data path | **Yes for compilation and synthetic tests:** mock-only; no network call | Implemented governance spike; live AI **blocked by O-006** |
+| CI | Six jobs: Rust+PostgreSQL, React, static UI, Flutter, contracts and operations-file validation; dependency audits | Definition updated for the current surface; workflow not executed | **No** — workflow never run on GitHub | Authored; not proven |
+| Deployment | Provider-neutral deployment guide, env template, systemd unit, backup and restore scripts; local compose file | Scripts exercised locally | **Yes, locally:** backup and empty-database restore rehearsal against PostgreSQL 18.2 | **Blocked by D10/O-007** for a real environment |
 
 ### Backend
 
-- A Rust/Axum backend foundation exists. The API exposes health, readiness,
-  metadata and five read-only curriculum GET endpoints. The OpenAPI document
-  describes eight paths in total.
+- A Rust/Axum backend exists. The API exposes health, readiness, metadata,
+  curriculum reads, native authentication, learner content delivery, the guided
+  Learning Engine and the staff content workflow. The OpenAPI document describes
+  34 paths and 35 operations; every learner and staff route declares bearer
+  authentication.
 - `cargo fmt --all -- --check`, `cargo check --locked --all-targets` and
   `cargo clippy --locked --all-targets -- -D warnings` passed with Rust 1.100.0.
-- `cargo test --locked` reported **126 passing non-database tests** plus one
-  gated PostgreSQL test that returned early because `TEST_DATABASE_URL` was
-  unset. The skip is **not** database verification.
-- There are **no completed learner-facing write APIs**. Learner, response,
-  evidence, diagnosis, intervention and mastery contracts exist in Rust but have
-  no HTTP adapter or persistence workflow.
-- Authentication, authorization and learner ownership enforcement are **not
-  implemented**. Only public, non-learner curriculum reference data is exposed.
-- The API process was started without a database and smoke-tested on 2026-11-24,
-  then re-smoked on 2026-11-26:
-  `/health/live` 200, `/api/v1/meta` 200 with version `0.3.0`, `/health/ready`
-  503, curriculum 503, malformed UUID 400 and unknown path 404. A supplied
-  `x-request-id` was preserved.
+- The full `cargo test --locked` suite passed against native PostgreSQL 18.2 with
+  `QUIRA_REQUIRE_DATABASE_TESTS=1`; exact counts are recorded in the executed
+  verification table below. A skip is **not** database verification, so the
+  PostgreSQL tests were required rather than allowed to return early.
+- Native authentication is implemented: guest creation, registration, sign-in,
+  sign-out, session listing and revocation, guest-to-account conversion,
+  password recovery/reset, Argon2id password hashes, SHA-256 token hashes,
+  rate limiting, generic enumeration-resistant responses and audit events.
+- Learner routes derive the learner from the bearer session, never from a request
+  field. Staff publishing requires the `administrator` account role; no separate
+  publisher role is provisioned.
+- Password-reset email delivery is not configured. The recovery request stores a
+  hashed token and fails closed on delivery without revealing whether the account
+  exists, so recovery is not usable end to end until an owner-approved transport
+  is supplied.
+- The API process was smoke-tested without a database on 2026-11-24 and
+  2026-11-26: `/health/live` 200, `/api/v1/meta` 200 with version `0.3.0`,
+  `/health/ready` 503, curriculum 503, malformed UUID 400 and unknown path 404.
+  A supplied `x-request-id` was preserved. Database-backed route tests now run in
+  the gated PostgreSQL suite.
 
 ### Database
 
-- The schema is authored in
-  `services/api/migrations/20261030000200_domain_foundation.sql`. Executing both
-  migrations under PGlite PostgreSQL 18.7 produced 30 tables, 166 `CHECK`
-  constraints, 78 foreign keys, 29 unique constraints, 29 non-internal triggers,
-  100 indexes and 2 views.
-- The migration has **not** been applied to a native PostgreSQL server in this
-  environment. Native `initdb` fails under PRoot with
-  `shmget(...) Input/output error`. PGlite is a real PostgreSQL build executed
-  through WASM, but it is not the same engine runtime as the gated
-  `tokio-postgres` test and does not satisfy that gate.
-- Database hardening is **implemented in the migration and exercised under
-  PGlite**:
+- Five forward migrations are authored in `services/api/migrations/`: the
+  foundation, domain foundation, Content Engine, authentication and Learning
+  Engine runtime. The current schema has **56 base tables and 2 views**, with 271
+  `CHECK` constraints, 114 foreign keys, 40 unique constraints, 58 non-internal
+  triggers and 157 indexes. Historical baseline metrics are preserved in
+  [`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md).
+- The schema now includes accounts, account roles, auth sessions, password-reset
+  tokens, auth rate-limit buckets, auth audit operations, content packages and
+  releases, learner profiles, lesson sessions, baselines, step state, feedback,
+  adaptation decisions and append-only evidence records.
+- All five migrations were applied to a disposable native PostgreSQL 18.2 server
+  and exercised by the gated `postgres_contract`, `content_postgres`,
+  `auth_postgres` and `learning_postgres` tests. A logical backup and
+  empty-database restore rehearsal also passed.
+- The domain migration was edited in place in `5990538`; see
+  [`docs/MIGRATION_INTEGRITY.md`](docs/MIGRATION_INTEGRITY.md) before applying it
+  to any shared or previously initialized database. The migration runner
+  enforces version ordering and checksums and applies each migration in a
+  transaction. Applied migrations are forward-only.
+- No production or owner-operated database has been inspected or migrated in
+  this pass. The disposable test database is not production evidence.
+- Database hardening is **implemented in the migration and exercised natively
+  and under PGlite**:
   - all four documented `CHECK` constraints that were bypassable through SQL
     `NULL` semantics are fixed;
   - AI-origin evidence and interpretations require provider and model;
@@ -102,12 +143,14 @@ The implementation changes that produced this status are committed on
     observations for confirmed mastery and diagnosis;
   - `not_mastered` and `insufficient_evidence` states are constrained to their
     documented meanings.
-- The PGlite invariant script executes 16 positive and negative cases, including
+- The PGlite invariant script executes 19 positive and negative cases, including
   cross-learner session/response/evidence rejection, diagnosis independence and
   mastery status consistency. It also queried both derived views successfully.
   All checks passed.
-- **The database hardening gate is not fully closed** until the same migration
-  and gated contract test run against a disposable native PostgreSQL instance.
+- The hardening gate is closed against the disposable native PostgreSQL 18.2
+  instance: `postgres_contract`, content, auth and learning PostgreSQL tests all
+  passed. A production database has not been migrated or inspected, and the
+  owner still has to approve the operational migration window and backup.
 
 ### Curriculum
 
@@ -121,22 +164,55 @@ The implementation changes that produced this status are committed on
   checkout. No replacement is invented.
 - Curriculum provenance, licensing and official-alignment claims remain open
   (D6). No JAMB or WAEC alignment is claimed.
+- D-021 requires meaningful breadth across multiple subjects; a one-subject MVP
+  is rejected. The exact subjects/topics and coverage remain open.
+- D-022 approves a governed Content Engine with Git-backed authoring, structured
+  packages, provenance, lifecycle, immutable publishing, session pinning,
+  scope-aware delivery, rollback and content CI/CD. The package contract,
+  validation, lifecycle, migration, PostgreSQL adapter, operator CLI, staff HTTP
+  workflow, learner delivery endpoint and learning-session version/hash pinning
+  are **implemented with synthetic fixtures**. There is no production
+  curriculum, automated content CI, authoring UI or approved rollback procedure
+  yet. See [`docs/content/CONTENT_ENGINE.md`](docs/content/CONTENT_ENGINE.md).
 
 ### Flutter application
 
-- A local Flutter UI foundation exists: onboarding rules, application shell,
-  Home/Learn/Progress/Profile screens, design tokens, reusable widgets and
-  SQLite schema foundations including a curriculum cache and response outbox.
-- It is **not integrated** with backend authentication, HTTP APIs or a completed
-  synchronization mechanism. There is no API client, auth client, sync worker or
-  conflict-resolution engine.
-- The manifest and lockfile constraints are now aligned to Dart `>=3.13.0` and
-  Flutter `>=3.44.0`, and CI pins Flutter 3.44.0. The code has **not** been
-  fetched, formatted, analyzed, tested or built because the SDK is absent and
-  was not installed in this pass.
+- The Flutter application now has an injectable HTTP client, secure bearer-token
+  storage, guest bootstrap, sign-in/out, registration, guest conversion,
+  password recovery, delivery caching, lesson sessions, baseline, next-step
+  retrieval, response submission, step completion, pause/resume, progress and an
+  offline response outbox with idempotency handling.
+- SQLite schema v4 adds cached delivery manifests, cached lesson state and
+  `response_outbox.step_id` while preserving existing local data. The migration
+  and repository tests use synthetic data only.
+- Flutter 3.50.1 / Dart 3.14.0 was used for this pass. `flutter pub get
+  --enforce-lockfile`, formatting, analysis and the test suite passed locally:
+  97 tests passed and 4 screenshot tests were skipped by design. The client uses
+  the official `material_ui` 1.12 package rather than Flutter's deprecated
+  Material import. No Android SDK/JDK build, emulator or physical-device journey
+  has been run.
 - The Android runner is committed, but the application ID is the placeholder
   `com.quira.quira_mobile` and release builds currently use debug signing.
   Android identity and signing remain open (D9).
+
+### Learning Engine
+
+- D-023 approves a Learning Engine with a guided interactive lesson runtime:
+  topic-level baseline (at most three pre-instruction questions), structured
+  instructional steps, visuals, worked examples, embedded questions,
+  answer-responsive feedback, pause/resume and adaptive progression.
+- D-024 makes evidence-based mastery, competence/performance separation,
+  Bloom-as-classification, task complexity versus experienced difficulty,
+  diagnostic uncertainty, anchoring/de-anchoring, retrieval at approximately
+  2/3/4 weeks and assessment traceability binding principles.
+- The runtime now implements session creation against a pinned published
+  package, bounded baseline capture, deterministic next-step and branching
+  decisions, deterministic answer feedback, idempotent response submission,
+  step completion, pause/resume/complete and progress summaries. A single
+  response is classified as `insufficient_evidence`, never mastery.
+- Adaptation, feedback and baseline records are append-only and learner scoped.
+  Production content and an approved mastery-evaluation workflow are still
+  missing. See [`docs/learning/LEARNING_ENGINE.md`](docs/learning/LEARNING_ENGINE.md).
 
 ### Web prototypes
 
@@ -157,33 +233,43 @@ The implementation changes that produced this status are committed on
 
 - The AI harness is **not operational** and remains deferred until after the
   production MVP (D4; Stage 5).
-- `services/api/src/ai/mod.rs` now declares `adapter`, `experiment`,
+- `services/api/src/ai/mod.rs` declares `adapter`, `experiment`, `governance`,
   `orchestration`, `redact`, `time` and `usage`. The modules compile as part of
   the crate; the in-memory experiment store and mock-only tests are present.
-- There are **22 AI test attributes** and these tests are included in the 109
-  passing library tests. No test contacts a network provider.
+- `services/api/src/ai/governance.rs` adds fail-closed execution policy,
+  timeouts, bounded retries, fallback handling, structured-output validation,
+  identifier rejection, redaction and execution metadata. Five governance tests
+  pass.
 - `MockAdapter` is the only adapter. There is no live provider adapter, no
   persistent experiment store, no evaluation dataset, no prompt set and no
   harness run.
 - No AI output drives a learner-facing decision. No live provider receives
-  learner data.
+  learner data. Live execution remains disabled while O-006 is unresolved; only
+  explicit synthetic/mock execution is permitted.
+- AI is prohibited from approving or publishing content, mutating published
+  versions, writing arbitrary learner state or declaring mastery. These are
+  domain and human authorities.
 
 ### CI and verification
 
-- CI defines five jobs: Rust with a PostgreSQL 17 service and migration
-  execution, React prototype, static UI prototype, Flutter and OpenAPI JSON
-  validation. Rust, React and static-UI jobs run dependency audits.
+- CI defines six jobs: Rust with a PostgreSQL 17 service and migration
+  execution, React prototype, static UI prototype, Flutter, OpenAPI/contract
+  checks and operations-file validation. Rust, React and static-UI jobs run
+  dependency audits.
 - The PostgreSQL job sets `TEST_DATABASE_URL` and
-  `QUIRA_REQUIRE_DATABASE_TESTS=1`, so the gated test fails rather than skipping
+  `QUIRA_REQUIRE_DATABASE_TESTS=1`, so the gated tests fail rather than skipping
   when the database is unavailable.
 - The crate declares `rust-version = "1.87"` (raised from 1.85 so the patched
   `ctutils 0.4.4` can be used); the pinned 1.100.0 toolchain satisfies it.
-- The workflow pins Rust 1.100.0, Flutter 3.44.0 and Node through `.nvmrc`
+- The workflow pins Rust 1.100.0, Flutter 3.50.1 and Node through `.nvmrc`
   (24.18.0). `rust-toolchain.toml` and `.nvmrc` are repository-level pins.
+- The contract job checks OpenAPI JSON validity, version agreement with Cargo
+  and unique operation IDs. The operations job checks shell syntax and that the
+  migration set is ordered and contains no destructive database statements.
 - **CI has not been executed.** No GitHub Actions run, green badge or remote
   result is claimed.
 
-### Executed verification — 2026-11-24 to 2026-11-26
+### Executed verification — 2026-11-24 to 2026-11-26 (historical)
 
 | Check | Result |
 | --- | --- |
@@ -209,57 +295,92 @@ The implementation changes that produced this status are committed on
 
 The PGlite invariant suite was re-run on 2026-11-25 with three additional
 append-only/immutability cases; all 19 cases and both derived-view queries passed.
-The CI workflow definition parses as valid YAML with five jobs, but it has still
-never run on GitHub Actions.
+The historical evidence above is retained; it is superseded for current status by
+the 2026-12-03 verification below. The CI workflow definition now has six jobs,
+but it has still never run on GitHub Actions.
+
+### Executed verification — 2026-12-03 (current)
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | Passed |
+| `cargo check --locked --all-targets` | Passed |
+| `cargo clippy --locked --all-targets -- -D warnings` | Passed, no warnings |
+| `cargo audit` | 0 vulnerabilities across 171 dependencies |
+| `cargo test --locked` with required native PostgreSQL 18.2 | **198 passed, 0 failed, 0 ignored** (160 library + 38 integration) |
+| Native PostgreSQL 18.2 schema | 5 migrations; 56 tables, 2 views, 271 checks, 114 foreign keys, 40 uniques, 58 triggers, 157 indexes |
+| Backup/restore rehearsal | Passed; checksum verified and all 5 migrations/56 tables/2 views reproduced in an empty database |
+| Flutter 3.50.1 / Dart 3.14.0 | `pub get --enforce-lockfile`, 56-file format check and `flutter analyze` passed; **97 tests passed, 4 skipped, 0 failed** |
+| React prototype on Node 24.18.0 | Typecheck passed, **40/40** tests passed, production build passed |
+| Static UI prototype on Node 24.18.0 | **32/32** tests passed |
+| Prototype dependency audits | 0 high-or-greater vulnerabilities in both |
+| OpenAPI contract | `0.3.0`; 34 paths, 35 operations, 80 schemas, unique operation IDs |
+| CI/operations checks | Shell syntax passed; 5 ordered forward-only migrations validated; six-job YAML parsed |
+| Android build, GitHub Actions, deployment, live AI | **Not executed** |
+
+The Flutter client uses official `material_ui` 1.12 because Flutter 3.50
+deprecates the SDK Material import. Detailed command evidence is in
+[`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md) §4.8.
 
 The first Rust advisory scan (2026-11-26) found `RUSTSEC-2026-0385` in
 `ctutils 0.4.2`, a transitive dependency through `digest`/`sha2`/`postgres-protocol`.
 `ctutils` was updated to 0.4.4, the declared MSRV was raised to Rust 1.87 and the
 leap-year code was adjusted to satisfy Clippy at that MSRV. Format, check, Clippy
 and all 126 non-database tests were then re-run and passed; a follow-up audit of
-the same lockfile reported 0 vulnerabilities.
+the same lockfile reported 0 vulnerabilities. The 2026-11-29 Content Engine pass
+raised the non-database count to 165.
 
 **Owner-attested PostgreSQL check:** the repository owner reported manually
 verifying the PostgreSQL database on 2026-11-27. The commands, schema checks and
-outputs were not captured in this repository. This is recorded as owner-supplied
-evidence; it does not replace the gated `postgres_contract` result, which remains
-unrecorded.
+outputs were not captured in this repository. That historical attestation is now
+superseded by automated native PostgreSQL 18.2 runs on 2026-12-02/03.
 
 Known resolved inconsistencies:
 
 - OpenAPI version is now `0.3.0`, matching `services/api/Cargo.toml`; a contract
   test asserts equality with `CARGO_PKG_VERSION`.
-- Flutter/Dart constraints now match the lockfile and CI pin.
+- Flutter/Dart constraints require Dart `>=3.13.0` and Flutter `>=3.47.0`
+  (the `material_ui` dependency's floor); the lockfile and CI pin were updated
+  to Flutter 3.50.1, which ships Dart 3.14.
 - Historical 83/93/94 test-count discrepancies are superseded by the executed
-  counts above.
+  counts above and in the current verification section.
 
-### Open decisions
+### Decision status
 
 | ID | Decision | Status |
 | --- | --- | --- |
-| D3 | Authentication architecture and provider (register item O-002) | **Open**; blocks learner endpoints and Stage 3 |
-| D6 | Curriculum source, licensing, provenance and seed/import strategy (O-010) | **Open**; blocks usable content and Stage 3 |
-| D9 | Android application ID and release-signing configuration (O-009) | **Open**; blocks a releasable Android build |
-| D10 | Deployment platform (O-007) | **Open**; blocks staging and Stage 6 |
-| O-006 | AI data handling, provider retention and trace retention | **Open**; blocks any live provider call with learner data |
+| D3 / O-002 | Authentication architecture and provider | **Resolved by D-020 and implemented:** native Rust, guest-first, email/password, Quira-owned IDs, opaque bearer sessions. Password-reset delivery and production providers remain open |
+| D2 / D-021 | MVP definition | **Refined:** multi-subject breadth required; one-subject MVP rejected. Exact subjects/topics and acceptance criteria open |
+| D-022 | Governed Content Engine | **Implemented with synthetic fixtures:** contract, validation, lifecycle, migration, CLI, staff HTTP workflow, learner delivery and session pinning. Production content and rollback procedure remain open |
+| D-023 / D-024 | Learning Engine and learning principles | **Implemented with synthetic content:** guided sessions, baseline, deterministic feedback, branching, progress and append-only records. Production content and mastery workflow remain open |
+| D6 / O-010 | Curriculum source, licensing, provenance and seed/import strategy | **Open**; blocks usable content and Stage 3 |
+| O-006 | AI data handling, provider retention and trace retention | **Open**; live AI execution fails closed |
+| D9 / O-009 | Android application ID and release-signing configuration | **Open**; blocks a releasable Android build |
+| D10 / O-007 | Deployment platform | **Open**; blocks staging and Stage 6 |
+| Password-reset delivery | Owner-approved email transport and credentials | **Open**; recovery stores hashed tokens but cannot deliver them |
+| MVP acceptance criteria | Exact functional criteria for the learner journey | **Open**; required before MVP acceptance |
 
 Stage 0 approved D1 (accept the reconciled status baseline), D2 (MVP-first
-direction), D4 (defer the AI harness), D5 (harden the database before learner
-writes), D7 (establish a reproducible CI/PostgreSQL baseline) and D8 (adopt the
-Stage 0–6 sequence). Approval of direction is not evidence that the related work
-has been implemented. ADR 0015 remains **Proposed**, not approved.
+direction; refined by D-021), D4 (defer the AI harness), D5 (harden the database
+before learner writes), D7 (establish a reproducible CI/PostgreSQL baseline) and
+D8 (adopt the Stage 0–6 sequence). D3 is resolved as a direction by D-020.
+Approval of direction is not evidence that the related work has been implemented.
+ADR 0015 remains **Proposed** and is not adopted; ADRs 0016–0018 record the
+approved direction for auth, Content Engine and Learning Engine.
 
 ## Repository map
 
 ```text
-apps/mobile/          Flutter local UI foundation (not backend-integrated)
+apps/mobile/          Flutter learner client (API/auth/learning integrated)
 apps/ui-prototype/    Static HTML design reference (onboarding + app screens)
 apps/web-prototype/   Earlier React design and behaviour reference
 services/api/         Rust backend monolith
 contracts/            Language-neutral HTTP contracts
+deploy/               Provider-neutral env and systemd templates
 infra/                Local PostgreSQL compose
+scripts/              Backup and restore operations scripts
 evals/                AI evaluation placeholder (no datasets or runs)
-docs/                 ADRs, phase records, domain and AI design documents
+docs/                 ADRs, phase records, domain, AI, content, identity and learning specifications
 ```
 
 ## Quick start
@@ -294,9 +415,19 @@ cargo run --bin migrate
 cargo run
 ```
 
-Native PostgreSQL could not initialize under the current PRoot environment.
-PGlite execution of the same SQL is recorded above but does not replace this
-gate. See `docs/ENGINEERING_STATUS.md` for the exact limitation.
+This pass used a disposable native PostgreSQL 18.2 cluster on an unprivileged
+Termux uid; the full migration set and gated tests passed. PGlite execution is
+retained as historical evidence only. See `docs/ENGINEERING_STATUS.md` for the
+environment details.
+
+Backup and restore use PostgreSQL client tools matching the server version:
+
+```bash
+DATABASE_URL='postgres://.../quira' scripts/backup-postgres.sh --output-dir ./backups
+createdb quira_restore_check
+DATABASE_URL='postgres://.../quira_restore_check' \
+  scripts/restore-postgres.sh --backup backups/quira-...dump
+```
 
 ### Static UI prototype (current design reference)
 
@@ -321,13 +452,17 @@ npm run dev        # http://localhost:5173
 
 ### Flutter
 
-The manifest and lockfile now both require Flutter 3.44+ / Dart 3.13+. Flutter
-and the Android SDK are not installed in this environment, so these commands are
-authored but unexecuted.
+The manifest requires Dart `>=3.13.0` and Flutter `>=3.47.0`; CI pins Flutter
+3.50.1 (Dart 3.14). On that version the lockfile resolves, formatting and
+analysis are clean, and 97 tests pass with 4 screenshot tests skipped by design.
+The client uses official `material_ui` 1.12 rather than Flutter's deprecated
+Material import. An Android SDK/JDK was not available, so an APK build and device
+journey remain unverified.
 
 ```bash
 cd apps/mobile
 flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
 flutter run --dart-define=QUIRA_API_BASE_URL=http://10.0.2.2:8080/api/v1
@@ -352,6 +487,10 @@ debug keys.
 - [Assessment model](docs/domain/ASSESSMENT_MODEL.md)
 - [Mastery model](docs/domain/MASTERY_MODEL.md)
 - [Domain contracts](docs/domain/DOMAIN_CONTRACTS.md)
+- [Content Engine specification](docs/content/CONTENT_ENGINE.md)
+- [Authentication specification](docs/identity/AUTHENTICATION.md)
+- [Learning Engine specification](docs/learning/LEARNING_ENGINE.md)
+- [Migration integrity](docs/MIGRATION_INTEGRITY.md)
 - [ADRs](docs/adr/)
 - [Phase 0 record](docs/phases/PHASE_0.md)
 - [Phase 1 record](docs/phases/PHASE_1.md)
@@ -359,9 +498,24 @@ debug keys.
 
 ## Scope discipline
 
-Do not expose learner data before D3 (authentication and ownership) and the
-database hardening gate are resolved and verified on native PostgreSQL. Do not
-treat the AI design spike as an operational system, and do not turn Quira into a
-conventional CBT application, treat AI as a chatbot, or present activity as
+Native authentication, learner ownership, staff role checks and the database
+hardening gate are implemented and verified on native PostgreSQL. Do not expose a
+production learner deployment before D10/O-007 resolves hosting, secrets, TLS,
+monitoring, backups and incident ownership, and before D6/O-010 supplies licensed
+content.
+
+Do not publish production content before D6/O-010 resolves source and licensing.
+Package validation, approval, immutable storage, learner delivery and session
+pinning now exist with synthetic fixtures; production content and an approved
+rollback procedure do not. The guided Learning Engine can run pinned synthetic
+content, capture responses, produce deterministic evidence and show an
+evidence-based next step; it does not implement the full mastery-evaluation
+workflow or measure learning effectiveness.
+
+The MVP must demonstrate meaningful breadth across multiple subjects; a
+one-subject MVP is rejected. Content coverage must be stated transparently. Do
+not treat the AI design spike as an operational system, and do not turn Quira into
+a conventional CBT application, treat AI as a chatbot, or present activity as
+mastery. AI cannot publish content, write arbitrary learner state or declare
 mastery. The domain foundation exists so the learning engine can be built on
 explicit educational contracts.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../../core/design/subject_visuals.dart';
@@ -32,10 +32,7 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: QuiraSpacing.xl),
         Text('Profile', style: QuiraType.displayLarge),
         const SizedBox(height: 6),
-        Text(
-          'Your setup and subject choices.',
-          style: QuiraType.bodyLarge,
-        ),
+        Text('Your setup and subject choices.', style: QuiraType.bodyLarge),
         const SizedBox(height: QuiraSpacing.lg),
         QuiraSurface(
           showShadow: true,
@@ -108,7 +105,8 @@ class ProfileScreen extends StatelessWidget {
           child: _DetailRow(
             icon: Icons.lock_outline_rounded,
             title: 'Stays on this device',
-            subtitle: 'Your name, exam and subjects are stored locally in this '
+            subtitle:
+                'Your name, exam and subjects are stored locally in this '
                 'build and are not sent to a server.',
           ),
         ),

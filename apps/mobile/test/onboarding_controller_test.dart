@@ -46,25 +46,24 @@ void main() {
     expect(repository.stored!.subjectCodes, ['ENG', 'PHY', 'CHEM']);
   });
 
-  test('switching examination reconciles and autosaves the new selection',
-      () async {
-    final repository = MemoryOnboardingRepository();
-    final controller = controllerFor(repository);
+  test(
+    'switching examination reconciles and autosaves the new selection',
+    () async {
+      final repository = MemoryOnboardingRepository();
+      final controller = controllerFor(repository);
 
-    controller.toggleSubject('PHY');
-    controller.toggleSubject('CHEM');
-    controller.toggleSubject('BIO');
-    controller.selectExam(Exam.waec);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+      controller.toggleSubject('PHY');
+      controller.toggleSubject('CHEM');
+      controller.toggleSubject('BIO');
+      controller.selectExam(Exam.waec);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(controller.exam, Exam.waec);
-    expect(
-      controller.subjectCodes,
-      ['ENG', 'MATH', 'PHY', 'CHEM', 'BIO'],
-    );
-    expect(controller.selection.countLabel, '5 of 9 selected');
-    expect(repository.stored!.exam, Exam.waec);
-  });
+      expect(controller.exam, Exam.waec);
+      expect(controller.subjectCodes, ['ENG', 'MATH', 'PHY', 'CHEM', 'BIO']);
+      expect(controller.selection.countLabel, '5 of 9 selected');
+      expect(repository.stored!.exam, Exam.waec);
+    },
+  );
 
   test('refuses compulsory and overflow taps with accurate messages', () {
     final controller = controllerFor(MemoryOnboardingRepository());

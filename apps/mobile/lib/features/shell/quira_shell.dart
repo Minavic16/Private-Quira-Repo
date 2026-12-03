@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 import '../home/home_screen.dart';
 import '../learn/learn_screen.dart';
+import '../learning/learning_controller.dart';
 import '../onboarding/domain/onboarding_profile.dart';
 import '../profile/profile_screen.dart';
 import '../progress/progress_screen.dart';
@@ -12,11 +13,13 @@ class QuiraShell extends StatefulWidget {
   const QuiraShell({
     required this.profile,
     required this.onEditSetup,
+    this.learning,
     super.key,
   });
 
   final OnboardingProfile profile;
   final Future<void> Function() onEditSetup;
+  final LearningController? learning;
 
   @override
   State<QuiraShell> createState() => _QuiraShellState();
@@ -34,12 +37,9 @@ class _QuiraShellState extends State<QuiraShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(profile: widget.profile, onNavigate: _select),
-      LearnScreen(profile: widget.profile),
+      LearnScreen(profile: widget.profile, controller: widget.learning),
       ProgressScreen(profile: widget.profile),
-      ProfileScreen(
-        profile: widget.profile,
-        onEditSetup: widget.onEditSetup,
-      ),
+      ProfileScreen(profile: widget.profile, onEditSetup: widget.onEditSetup),
     ];
 
     final wide = MediaQuery.sizeOf(context).width >= 720;
@@ -65,10 +65,7 @@ class _QuiraShellState extends State<QuiraShell> {
         body: wide
             ? Row(
                 children: [
-                  QuiraNavRail(
-                    currentIndex: _index,
-                    onSelected: _select,
-                  ),
+                  QuiraNavRail(currentIndex: _index, onSelected: _select),
                   Expanded(child: content),
                 ],
               )
@@ -81,12 +78,7 @@ class _QuiraShellState extends State<QuiraShell> {
                     bottom: 0,
                     child: SafeArea(
                       top: false,
-                      minimum: const EdgeInsets.fromLTRB(
-                        12,
-                        0,
-                        12,
-                        12,
-                      ),
+                      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 520),

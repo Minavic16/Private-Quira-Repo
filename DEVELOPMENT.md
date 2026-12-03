@@ -146,8 +146,9 @@ curl -sS http://127.0.0.1:8080/api/v1/curriculum/subjects
 
 Curriculum endpoints contain no learner data. Without a configured repository
 they return `503 service_unavailable` rather than an empty list. There are no
-learner, response, evidence or mastery endpoints until authentication is
-approved.
+learner, response, evidence or mastery endpoints. The authentication direction
+is approved (D-020), but native auth and ownership enforcement are not
+implemented; no learner route may be added until they are.
 
 ### Tests and static checks
 
@@ -305,10 +306,13 @@ Local database tests use `sqflite_common_ffi`; no emulator is required for them,
 but the host must provide `libsqlite3`.
 
 Schema version 2 added cached curriculum and mastery criteria, a response outbox
-with explicit states and sync cursors; schema version 3 adds onboarding
-persistence. The cache is disposable; the outbox is durable. There is no sync
-engine. The Dart schema and tests are authored but **unverified** because the
-Flutter SDK is absent.
+with explicit states and sync cursors; version 3 added onboarding persistence;
+version 4 adds cached delivery manifests, cached lesson states and
+`response_outbox.step_id`. The cache is disposable; the outbox is durable. The
+Flutter repository drains pending responses with the stored learner ID and
+idempotency key and retains rejected/conflicting rows for explicit handling.
+Format, analyze and tests pass under Flutter 3.50.1; an Android build and device
+journey remain unverified.
 
 ---
 
@@ -393,14 +397,14 @@ migrations, contract changes and their consumers in one commit.
 | `rust` | pinned Rust 1.100.0; fmt, check, Clippy, migrations against PostgreSQL 17, tests with `QUIRA_REQUIRE_DATABASE_TESTS=1`, RustSec audit |
 | `prototype` | `npm ci`, typecheck, tests, production build, `npm audit` |
 | `ui-prototype` | `npm ci`, static UI tests, `npm audit` |
-| `flutter` | pinned Flutter 3.44.0; lockfile fetch, format check, analyze, test, debug APK build |
-| `contracts` | JSON validation of `contracts/openapi/quira.v1.json` |
+| `flutter` | pinned Flutter 3.50.1; lockfile fetch, format check, analyze, test, debug APK build |
+| `contracts` | JSON validation, OpenAPI/Cargo version agreement, unique operation IDs |
+| `operations` | shell syntax, ordered forward-only migration set, no destructive database statements |
 
 CI is authored but was **not executed** in this environment. The PostgreSQL
 service configuration and the `QUIRA_REQUIRE_DATABASE_TESTS=1` guard are present,
-but no workflow run has passed. The Flutter job is also unverified until the SDK
-has run against these sources. Stage 1 remains incomplete until CI runs and its
-results are recorded.
+but no workflow run has passed. The Flutter job has been run locally but not on
+GitHub. Stage 1 remains incomplete until CI runs and its results are recorded.
 
 ---
 

@@ -25,9 +25,23 @@ in unfamiliar situations.
   produced the educational vocabulary, a PostgreSQL schema and a read-only
   curriculum API. Rust checks and tests, prototype checks, dependency audits and
   PGlite database invariants have executed; Flutter, native PostgreSQL and CI
-  have not. No AI calls, learner endpoints or learning workflows exist yet.
-  Quira is not an MVP.
+  have not. The consolidated direction of 2026-11-27 approves native
+  authentication, a governed Content Engine and a Learning Engine with a guided
+  lesson runtime, but none of those subsystems is implemented. No AI calls,
+  learner endpoints or learning workflows exist yet. Quira is not an MVP.
   See [`README.md`](README.md) for the authoritative status.
+
+### 1.1 MVP scope and content breadth
+
+The production MVP must demonstrate meaningful breadth across **multiple
+subjects**, not exhaustive depth in one subject. A one-subject MVP was
+considered and rejected. Each included subject must support a coherent
+lesson-and-practice journey; a token sample is not breadth.
+
+The exact subjects, topics, depth and acceptance criteria remain owner
+decisions. Curriculum source, licensing and seed content remain open (D6/O-010).
+Content coverage must be stated transparently: Quira must not imply that an
+examination syllabus is complete when only part of it is available.
 
 Quira is **not** a conventional examination application, CBT platform, question
 bank or chatbot. A question bank optimises for exposure and scores. Quira must
@@ -41,27 +55,40 @@ mastery.
 
 ---
 
-## 2. The long-term teaching experience
+## 2. The guided teaching experience
 
-The eventual product should feel like an interactive class taught by an AI
-teacher, not a sequence of generated messages. The teacher should be able to:
+The product should feel like a guided interactive class, not a sequence of
+generated messages and not a question bank with an AI label. The approved
+direction is **Dudely-inspired guided interactive teaching**, without copying
+Dudely's branding, content or interface.
+
+The lesson experience should:
 
 1. Teach and explain concepts progressively.
-2. Draw diagrams and illustrations.
-3. Write and manipulate mathematical expressions.
-4. Ask questions during explanations.
-5. Receive and answer student questions.
+2. Use diagrams, illustrations and representations where they clarify the
+   objective.
+3. Present worked examples with visible reasoning.
+4. Ask questions during explanations, not only at the end.
+5. Receive and answer learner questions.
 6. Respond to interruptions and requests for clarification.
 7. Check understanding continuously.
-8. Adjust explanations based on responses.
-9. Move between explanation, questioning, demonstration and assessment.
+8. Adjust explanations and the next step based on responses.
+9. Move between explanation, guided practice, independent practice and
+   assessment.
 10. Maintain the context and state of an ongoing lesson.
 
-This is a future capability beyond the current MVP stages. It is not in scope
-now. The constraint it places on today's design is real: lessons, objectives,
-evidence, assessment, learner profiles and interventions must be shared domain
-concepts, not chat-session-specific inventions. A future teaching session must
-be able to read and write the same evidence model as independent study.
+This is the direction for the MVP's Learning Engine, not a distant feature. It
+does not require real-time streaming or a fully general AI teacher. The first
+implementation is a structured lesson runtime with published content,
+deterministic feedback where possible, and governed AI assistance where it is
+available. Exact MVP acceptance criteria remain open.
+
+A later interactive-classroom stage may add real-time transport, richer
+mathematical manipulation and persistent teacher-like state. The constraint it
+places on today's design is real: lessons, objectives, evidence, assessment,
+learner profiles and interventions must be shared domain concepts, not
+chat-session-specific inventions. A future teaching session must read and write
+the same evidence model as independent study.
 
 ---
 
@@ -182,9 +209,11 @@ Keep these separate.
 - **Transfer:** applying knowledge or skill in a different but relevant context,
   representation, topic or subject.
 
-The system should eventually support weekly assessments, cumulative assessments,
-mock examinations, delayed reassessment, cross-topic application and
-prerequisite-dependent application. Curriculum progression and the Curriculum
+The system should support delayed retrieval at approximately **two, three and
+four weeks** after instruction, as well as cumulative assessments, mock
+examinations, cross-topic application and prerequisite-dependent application.
+The intervals are a starting point, not a validated policy; exact scheduling is
+configurable and evidence-based. Curriculum progression and the Curriculum
 Dependency Graph inform assessment selection, but a graph relationship does not
 prove that transfer occurred.
 
@@ -204,11 +233,30 @@ Every assessment question should have:
 - An intended evidence requirement.
 - An assessment purpose.
 - An identifiable relationship between the response and the learning decision.
+- The conditions under which it was answered.
+- The exact published question version the learner saw.
 
 Difficulty must serve an educational purpose. Do not introduce arbitrary
-ambiguity, misleading wording or unnecessary obstacles.
+ambiguity, misleading wording or unnecessary obstacles. Assessment validity is
+not established by a schema check; it requires a defensible relationship between
+the task, the evidence and the decision.
 
-### 3.13 How the historical Phase 2 work encodes these requirements
+### 3.13 Topic-level baseline and progressive instruction
+
+Before teaching a topic, the Learning Engine may run a short baseline assessment
+to estimate the learner's starting point. It is topic-level, not an exhaustive
+diagnostic, and uses **at most three pre-instruction questions**. The baseline
+must not label the learner or declare mastery; a skipped baseline is recorded as
+unknown.
+
+Instruction should then be progressive: one idea at a time, with checks for
+understanding, worked examples, guided practice and independent practice.
+Feedback must respond to the learner's actual answer, not only mark it right or
+wrong. A learner who is struggling should receive a smaller step or a
+prerequisite check before a full solution; a learner who is ready should not be
+forced through unnecessary repetition.
+
+### 3.14 How the historical Phase 2 work encodes these requirements
 
 The Phase 2 record (see [`docs/phases/PHASE_2.md`](docs/phases/PHASE_2.md))
 deliberately encoded the requirements as constrained types and database
@@ -311,6 +359,18 @@ AI does not have unrestricted authority over educational decisions. Its outputs
 are governed by educational and operational contracts. A structurally valid
 output may still be educationally wrong; both contract validation and substantive
 evaluation are required.
+
+AI must not:
+
+- approve or publish content;
+- mutate a published content version;
+- write arbitrary learner state;
+- declare mastery or create confirmed evidence without the required validation;
+- own the lesson state machine or override the Learning Engine's progression;
+- present a structurally valid response as educationally correct;
+- receive learner data before the AI data-handling decision (O-006) is approved.
+
+AI is an input to a decision, never the decision itself.
 
 ---
 
@@ -427,19 +487,22 @@ technically justified. It must not become a competing primary backend.
 
 ### 8.3 Logical backend modules
 
-Identity and access; learner profiles; curriculum and CDG integration; content
-management; learning engine; question and assessment engine; learner evidence;
+Identity and access; learner profiles; curriculum and CDG integration; Content
+Engine; Learning Engine; question and assessment engine; learner evidence;
 diagnosis; adaptive questioning; intervention; mastery and progress; AI
 orchestration; model adapters; model harness and evaluation; escalation and
 routing; offline synchronisation; analytics and audit.
 
 These are module boundaries, not services. Interfaces are explicit and circular
-dependencies are prohibited.
+dependencies are prohibited. The Content Engine owns published content and its
+provenance; the Learning Engine owns lesson progression and evidence-based
+decisions; AI owns neither.
 
 ### 8.4 Data
 
-Persistence must be designed around learner identity, study configuration,
-curriculum structures, learning objectives, content and questions, sessions,
+Persistence must be designed around learner identity and sessions, study
+configuration, curriculum structures, learning objectives, content packages and
+their provenance, published versions, lessons and steps, questions, sessions,
 responses, evidence, diagnoses and supporting evidence, assessment decisions,
 interventions, mastery records, model traces, contract/prompt versions, and
 experiment results. Implement only what each stage needs.
@@ -485,15 +548,17 @@ purposes.
 | Stage | Focus | Status |
 | --- | --- | --- |
 | 0 | Documentation truth reset and authoritative status | Complete; committed as `e1bf338` |
-| 1 | Reproducible engineering baseline (toolchains, builds, tests, migrations, CI) | In progress; Rust, prototypes, PGlite invariants and no-database API smoke verified; Flutter, native PostgreSQL and CI blocked |
-| 2 | Product and architecture decisions (MVP, auth, content, deployment, Android) | Not started; D3, D6, D9 and D10 remain open |
-| 3 | Production MVP vertical slice (content, auth, writes, hardening, Flutter integration) | Not started; blocked by D3 and D6; hardening awaits native PostgreSQL verification |
-| 4 | Flutter product completion and device release candidate | Not started |
-| 5 | AI harness revival after the MVP | Deferred by D4; modules compile and mock tests pass |
+| 1 | Reproducible engineering baseline (toolchains, builds, tests, migrations, CI) | In progress; Rust, Flutter, prototypes, native PostgreSQL, backup/restore and API tests pass locally; Android build and GitHub Actions remain |
+| 2 | Product and architecture decisions (MVP, auth, content, deployment, Android) | Partially resolved: auth, Content Engine and Learning Engine implemented with synthetic content; D6, O-006, D9, D10, reset delivery and exact MVP criteria remain open |
+| 3 | Production MVP vertical slice (content packages, native auth, guided lessons, writes, hardening, Flutter integration) | In progress as a synthetic slice; licensed multi-subject content and production deployment remain blocked |
+| 4 | Flutter product completion and device release candidate | In progress; API/auth/learning and offline outbox implemented and locally tested; Android build, device journey and signing remain |
+| 5 | AI harness revival after the MVP | Deferred by D4; modules compile, governance fails closed and mock tests pass |
 | 6 | Production readiness and operations | Not started; blocked by D10 |
 
 See [`ROADMAP.md`](ROADMAP.md) for dependencies and exit criteria. Stage 0 is
-complete; Stage 1 is in progress and not complete; no later stage has started.
+complete; Stage 1 is substantially verified but not complete; Stage 2 has
+implementations but open decisions; Stages 3–4 are synthetic/incomplete; Stages
+5–6 have not started.
 
 ---
 
@@ -526,6 +591,12 @@ complete; Stage 1 is in progress and not complete; no later stage has started.
 - Do not equate completion, streaks or answer counts with mastery.
 - Do not treat a model's conclusion as an unquestioned fact.
 - Do not implement the full classroom or learning engine in the foundation phase.
+- Do not ship a one-subject MVP; the approved direction requires multi-subject
+  breadth.
+- Do not let AI publish content, mutate published versions, write arbitrary
+  learner state or declare mastery.
+- Do not require a managed authentication provider; native Rust auth is the
+  approved direction.
 - Do not introduce microservices, Kubernetes or distributed infrastructure
   without demonstrated need.
 - Do not rebuild the prototype unnecessarily or discard its tested behaviour.
@@ -542,6 +613,9 @@ complete; Stage 1 is in progress and not complete; no later stage has started.
 - System design and module boundaries: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Sequence and exit criteria: [`ROADMAP.md`](ROADMAP.md)
 - Approved, provisional and open decisions: [`DECISIONS.md`](DECISIONS.md)
+- Content Engine specification: [`docs/content/CONTENT_ENGINE.md`](docs/content/CONTENT_ENGINE.md)
+- Authentication specification: [`docs/identity/AUTHENTICATION.md`](docs/identity/AUTHENTICATION.md)
+- Learning Engine specification: [`docs/learning/LEARNING_ENGINE.md`](docs/learning/LEARNING_ENGINE.md)
 - Local setup and conventions: [`DEVELOPMENT.md`](DEVELOPMENT.md)
 - Deployment reference: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 - Historical Phase 1 evidence and limitations: [`docs/phases/PHASE_1.md`](docs/phases/PHASE_1.md)

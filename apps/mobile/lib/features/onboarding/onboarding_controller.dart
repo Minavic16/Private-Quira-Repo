@@ -17,11 +17,11 @@ class OnboardingController extends ChangeNotifier {
     required OnboardingRepository repository,
     required OnboardingProfile initialProfile,
     bool autosaveDraft = true,
-  })  : _repository = repository,
-        _autosaveDraft = autosaveDraft,
-        _name = initialProfile.name,
-        _exam = initialProfile.exam,
-        _codes = List<String>.of(initialProfile.subjectCodes);
+  }) : _repository = repository,
+       _autosaveDraft = autosaveDraft,
+       _name = initialProfile.name,
+       _exam = initialProfile.exam,
+       _codes = List<String>.of(initialProfile.subjectCodes);
 
   final OnboardingRepository _repository;
   final bool _autosaveDraft;
@@ -52,11 +52,8 @@ class OnboardingController extends ChangeNotifier {
 
   OnboardingProfile? get savedProfile => _savedProfile;
 
-  OnboardingProfile get draftProfile => OnboardingProfile(
-        name: _name,
-        exam: _exam,
-        subjectCodes: _codes,
-      );
+  OnboardingProfile get draftProfile =>
+      OnboardingProfile(name: _name, exam: _exam, subjectCodes: _codes);
 
   void updateName(String value) {
     final sanitized = OnboardingRules.sanitizeName(value);

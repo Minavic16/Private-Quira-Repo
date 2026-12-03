@@ -1,0 +1,40 @@
+# Reference systemd unit for a single Quira API instance.
+#
+# The platform is not selected (O-007). Adapt paths, the service account and
+# supervision to the approved host. Run the migration binary separately before
+# restarting this unit; the API does not apply migrations at startup.
+[Unit]
+Description=Quira API
+Documentation=file:///opt/quira/docs/DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quira
+Group=quira
+WorkingDirectory=/opt/quira
+EnvironmentFile=/etc/quira/quira-api.env
+ExecStart=/opt/quira/quira-api
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# The service only needs its binaries, migrations and the network. It does not
+# write to disk, so the root filesystem can stay read-only.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+LimitNOFILE=65536
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

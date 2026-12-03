@@ -262,10 +262,12 @@ These are deliberately absent rather than represented by weak placeholders:
 
 - **Learning goal / study plan** as a persisted aggregate. Sessions have a
   primary objective, but a full goal planner needs a workflow and policy.
-- **Lesson / learning resource** entities and media. Object storage and content
-  delivery belong to a later stage.
+- **Lesson / learning resource** entities and media. The governed Content Engine
+  and guided lesson runtime are approved directions with specifications, but no
+  package, lesson, media or delivery tables exist.
 - **Question banks, item calibration and adaptive selection.** Phase 2 stores
-  questions and versions but does not choose them.
+  questions and versions but does not choose them. Adaptive selection belongs to
+  the approved Learning Engine and is not implemented.
 - **AI orchestration, prompts, traces, routing and cost accounting.** Contracts
   and provenance are ready; no provider call exists.
 - **Mastery aggregation algorithms and numerical knowledge tracing.** The
@@ -276,22 +278,29 @@ These are deliberately absent rather than represented by weak placeholders:
 - **Deletion and retention automation.** Policy is documented; enforcement is
   not implemented.
 
-Adding any of these requires a new stage, contracts and tests. They must not be
-smuggled in as untyped JSON fields.
+Adding any of these requires a new stage, forward migrations and tests. The
+Content Engine and Learning Engine specifications define the intended contracts
+for the first two items; they do not implement them. Deferred concepts must not
+be smuggled in as untyped JSON fields.
 
 ---
 
 ## 10. Implementation status
 
+Updated 2026-12-03. Current status is authoritative in
+[`README.md`](../../README.md); this table records the domain-facing subset.
+
 | Area | Status |
 | --- | --- |
-| Domain types and invariants | Implemented; 109 library tests passed on 2026-11-24 |
-| PostgreSQL schema | PGlite PostgreSQL 18.7 execution passed; native execution pending |
-| Read-only curriculum API | Implemented; library handler tests passed 2026-11-24 |
-| Live PostgreSQL repository | Implemented; gated test returned early without `TEST_DATABASE_URL` |
-| Learner/evidence/diagnosis/mastery HTTP APIs | Not implemented; blocked by the authentication decision |
-| SQLite schema v2 | Implemented in Dart; not analysed or executed because Flutter is absent |
-| AI contracts and provenance | Types implemented; no AI workflow or provider call |
+| Domain types and invariants | Implemented; 160 library tests pass within the 198-test suite on 2026-12-03 |
+| PostgreSQL schema | All 5 forward migrations and gated domain/content/auth/learning suites pass on native PostgreSQL 18.2 |
+| Read-only curriculum API | Implemented; library and HTTP tests pass |
+| Live PostgreSQL repository | Implemented and verified against native PostgreSQL 18.2 |
+| Learner/evidence HTTP APIs | Authenticated learning session, response, step and progress routes implemented; diagnosis/mastery decision workflows remain unimplemented |
+| Content Engine packages/lessons/publishing | Implemented with synthetic fixtures: contract, validation, lifecycle, CLI, staff workflow and learner delivery |
+| Learning Engine guided lesson runtime | Implemented with synthetic content: baseline, next step, deterministic feedback, branching, pause/resume and progress |
+| SQLite schema v4 | Implemented and executed locally with Flutter 3.50.1 / Dart 3.14.0 |
+| AI contracts and provenance | Types and fail-closed governance implemented; no live provider call or durable experiment store |
 
 See [`docs/phases/PHASE_2.md`](../phases/PHASE_2.md) for the verification record
 and its explicit limits.

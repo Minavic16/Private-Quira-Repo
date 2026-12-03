@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/quira_tokens.dart';
 
@@ -20,17 +20,17 @@ class QuiraBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground) = switch (tone) {
       QuiraBadgeTone.neutral => (
-          QuiraColors.surfaceSunken,
-          QuiraColors.inkSecondary,
-        ),
+        QuiraColors.surfaceSunken,
+        QuiraColors.inkSecondary,
+      ),
       QuiraBadgeTone.brand => (QuiraColors.brownSoft, QuiraColors.brown),
       QuiraBadgeTone.success => (QuiraColors.successSoft, QuiraColors.success),
       QuiraBadgeTone.accent => (QuiraColors.accentSoft, QuiraColors.brownDeep),
       QuiraBadgeTone.error => (QuiraColors.dangerSoft, QuiraColors.danger),
       QuiraBadgeTone.night => (
-          QuiraColors.onNight.withValues(alpha: 0.1),
-          QuiraColors.onNight,
-        ),
+        QuiraColors.onNight.withValues(alpha: 0.1),
+        QuiraColors.onNight,
+      ),
     };
 
     return Container(

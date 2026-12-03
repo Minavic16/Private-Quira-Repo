@@ -49,11 +49,7 @@ void main() {
     });
 
     test('compulsory English cannot be deselected', () {
-      final result = OnboardingRules.toggle(
-        Exam.jamb,
-        ['ENG', 'PHY'],
-        'ENG',
-      );
+      final result = OnboardingRules.toggle(Exam.jamb, ['ENG', 'PHY'], 'ENG');
 
       expect(result.changed, isFalse);
       expect(result.reason, ToggleReason.required);
@@ -122,8 +118,10 @@ void main() {
     expect(OnboardingRules.describe(Exam.jamb, jambThree).complete, isFalse);
 
     final jambFour = OnboardingRules.toggle(Exam.jamb, jambThree, 'BIO');
-    expect(OnboardingRules.describe(Exam.jamb, jambFour.selection).complete,
-        isTrue);
+    expect(
+      OnboardingRules.describe(Exam.jamb, jambFour.selection).complete,
+      isTrue,
+    );
 
     final waecEight = choose(Exam.waec, [
       'PHY',
@@ -136,8 +134,10 @@ void main() {
     expect(OnboardingRules.describe(Exam.waec, waecEight).complete, isFalse);
 
     final waecNine = OnboardingRules.toggle(Exam.waec, waecEight, 'COMM');
-    expect(OnboardingRules.describe(Exam.waec, waecNine.selection).complete,
-        isTrue);
+    expect(
+      OnboardingRules.describe(Exam.waec, waecNine.selection).complete,
+      isTrue,
+    );
   });
 
   test('switching JAMB to WAEC preserves compatible optionals', () {
@@ -186,27 +186,29 @@ void main() {
     expect(selection, ['ENG', 'MATH', 'PHY', 'CHEM']);
   });
 
-  test('the visible subject list is unique and starts with compulsory subjects',
-      () {
-    for (final exam in Exam.values) {
-      final names = OnboardingRules.visibleSubjects(exam);
+  test(
+    'the visible subject list is unique and starts with compulsory subjects',
+    () {
+      for (final exam in Exam.values) {
+        final names = OnboardingRules.visibleSubjects(exam);
 
-      expect(names, hasLength(22));
-      expect(names.map((subject) => subject.code).toSet(), hasLength(22));
-      expect(
-        names.take(exam.requiredCodes.length).map((subject) => subject.code),
-        exam.requiredCodes,
-      );
-
-      for (final subject in SubjectCatalogue.all) {
+        expect(names, hasLength(22));
+        expect(names.map((subject) => subject.code).toSet(), hasLength(22));
         expect(
-          names.any((entry) => entry.code == subject.code),
-          isTrue,
-          reason: '${subject.title} missing from ${exam.id}',
+          names.take(exam.requiredCodes.length).map((subject) => subject.code),
+          exam.requiredCodes,
         );
+
+        for (final subject in SubjectCatalogue.all) {
+          expect(
+            names.any((entry) => entry.code == subject.code),
+            isTrue,
+            reason: '${subject.title} missing from ${exam.id}',
+          );
+        }
       }
-    }
-  });
+    },
+  );
 
   test('optional subjects can be removed', () {
     final selection = choose(Exam.jamb, ['PHY', 'CHEM']);

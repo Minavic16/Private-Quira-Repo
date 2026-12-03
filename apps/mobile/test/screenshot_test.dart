@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,9 +90,7 @@ void main() {
   Future<void> capture(WidgetTester tester, String name) async {
     final boundary =
         shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await tester.runAsync(
-      () => boundary.toImage(pixelRatio: 2),
-    );
+    final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 2));
     final data = await tester.runAsync(
       () => image!.toByteData(format: ui.ImageByteFormat.png),
     );
@@ -117,166 +115,149 @@ void main() {
   );
 
   Widget page(Widget child) {
-    return Scaffold(
-      backgroundColor: QuiraColors.transparent,
-      body: child,
-    );
+    return Scaffold(backgroundColor: QuiraColors.transparent, body: child);
   }
 
   Widget shell() {
     return QuiraShell(profile: profile, onEditSetup: () async {});
   }
 
-  testWidgets(
-    'captures every setup state at phone and wide sizes',
-    (tester) async {
-      await pumpShot(
-        tester,
-        OnboardingScreen(
-          repository: MemoryOnboardingRepository(),
-          initialProfile: OnboardingProfile.empty(),
-        ),
-      );
-      await capture(tester, 'after-setup-390');
+  testWidgets('captures every setup state at phone and wide sizes', (
+    tester,
+  ) async {
+    await pumpShot(
+      tester,
+      OnboardingScreen(
+        repository: MemoryOnboardingRepository(),
+        initialProfile: OnboardingProfile.empty(),
+      ),
+    );
+    await capture(tester, 'after-setup-390');
 
-      await pumpShot(
-        tester,
-        OnboardingScreen(
-          repository: MemoryOnboardingRepository(),
-          initialProfile: jambProfile,
-        ),
-      );
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -320),
-      );
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-setup-subjects-390');
-      await capture(tester, '02-onboarding-subjects');
-      expect(find.text('4 of 4 selected'), findsOneWidget);
+    await pumpShot(
+      tester,
+      OnboardingScreen(
+        repository: MemoryOnboardingRepository(),
+        initialProfile: jambProfile,
+      ),
+    );
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -320),
+    );
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-setup-subjects-390');
+    await capture(tester, '02-onboarding-subjects');
+    expect(find.text('4 of 4 selected'), findsOneWidget);
 
-      await pumpShot(
-        tester,
-        OnboardingScreen(
-          repository: MemoryOnboardingRepository(),
-          initialProfile: profile,
-          mode: OnboardingMode.edit,
-        ),
-      );
-      await capture(tester, 'after-setup-edit-390');
-      await capture(tester, '08-onboarding-edit');
-      expect(buttonLabel(tester, 'Save changes').onPressed, isNotNull);
+    await pumpShot(
+      tester,
+      OnboardingScreen(
+        repository: MemoryOnboardingRepository(),
+        initialProfile: profile,
+        mode: OnboardingMode.edit,
+      ),
+    );
+    await capture(tester, 'after-setup-edit-390');
+    await capture(tester, '08-onboarding-edit');
+    expect(buttonLabel(tester, 'Save changes').onPressed, isNotNull);
 
-      await pumpShot(
-        tester,
-        OnboardingScreen(
-          repository: MemoryOnboardingRepository(),
-          initialProfile: OnboardingProfile.empty(),
-        ),
-        size: const Size(1280, 900),
-      );
-      await capture(tester, 'after-setup-1280');
+    await pumpShot(
+      tester,
+      OnboardingScreen(
+        repository: MemoryOnboardingRepository(),
+        initialProfile: OnboardingProfile.empty(),
+      ),
+      size: const Size(1280, 900),
+    );
+    await capture(tester, 'after-setup-1280');
 
-      await pumpShot(
-        tester,
-        OnboardingScreen(
-          repository: MemoryOnboardingRepository(),
-          initialProfile: jambProfile,
-        ),
-        size: const Size(1280, 900),
-      );
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -260),
-      );
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-setup-subjects-1280');
+    await pumpShot(
+      tester,
+      OnboardingScreen(
+        repository: MemoryOnboardingRepository(),
+        initialProfile: jambProfile,
+      ),
+      size: const Size(1280, 900),
+    );
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -260),
+    );
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-setup-subjects-1280');
 
-      await pumpShot(
-        tester,
-        OnboardingScreen(
-          repository: MemoryOnboardingRepository(),
-          initialProfile: profile,
-          mode: OnboardingMode.edit,
-        ),
-        size: const Size(1280, 900),
-      );
-      await capture(tester, 'after-setup-edit-1280');
-    },
-    skip: !_enabled,
-  );
+    await pumpShot(
+      tester,
+      OnboardingScreen(
+        repository: MemoryOnboardingRepository(),
+        initialProfile: profile,
+        mode: OnboardingMode.edit,
+      ),
+      size: const Size(1280, 900),
+    );
+    await capture(tester, 'after-setup-edit-1280');
+  }, skip: !_enabled);
 
-  testWidgets(
-    'captures every phone tab',
-    (tester) async {
-      await pumpShot(tester, shell());
-      await capture(tester, 'after-home-390');
+  testWidgets('captures every phone tab', (tester) async {
+    await pumpShot(tester, shell());
+    await capture(tester, 'after-home-390');
 
-      await pumpShot(tester, shell());
-      await tester.tap(find.byKey(const ValueKey('nav-learn')));
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-learn-390');
+    await pumpShot(tester, shell());
+    await tester.tap(find.byKey(const ValueKey('nav-learn')));
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-learn-390');
 
-      await pumpShot(tester, shell());
-      await tester.tap(find.byKey(const ValueKey('nav-progress')));
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-progress-390');
+    await pumpShot(tester, shell());
+    await tester.tap(find.byKey(const ValueKey('nav-progress')));
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-progress-390');
 
-      await pumpShot(tester, shell());
-      await tester.tap(find.byKey(const ValueKey('nav-profile')));
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-profile-390');
-    },
-    skip: !_enabled,
-  );
+    await pumpShot(tester, shell());
+    await tester.tap(find.byKey(const ValueKey('nav-profile')));
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-profile-390');
+  }, skip: !_enabled);
 
-  testWidgets(
-    'captures every wide tab',
-    (tester) async {
-      await pumpShot(tester, shell(), size: const Size(1280, 900));
-      await capture(tester, 'after-home-1280');
+  testWidgets('captures every wide tab', (tester) async {
+    await pumpShot(tester, shell(), size: const Size(1280, 900));
+    await capture(tester, 'after-home-1280');
 
-      await pumpShot(tester, shell(), size: const Size(1280, 900));
-      await tester.tap(find.byKey(const ValueKey('nav-learn')));
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-learn-1280');
+    await pumpShot(tester, shell(), size: const Size(1280, 900));
+    await tester.tap(find.byKey(const ValueKey('nav-learn')));
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-learn-1280');
 
-      await pumpShot(tester, shell(), size: const Size(1280, 900));
-      await tester.tap(find.byKey(const ValueKey('nav-progress')));
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-progress-1280');
+    await pumpShot(tester, shell(), size: const Size(1280, 900));
+    await tester.tap(find.byKey(const ValueKey('nav-progress')));
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-progress-1280');
 
-      await pumpShot(tester, shell(), size: const Size(1280, 900));
-      await tester.tap(find.byKey(const ValueKey('nav-profile')));
-      await tester.pumpAndSettle();
-      await capture(tester, 'after-profile-1280');
-    },
-    skip: !_enabled,
-  );
+    await pumpShot(tester, shell(), size: const Size(1280, 900));
+    await tester.tap(find.byKey(const ValueKey('nav-profile')));
+    await tester.pumpAndSettle();
+    await capture(tester, 'after-profile-1280');
+  }, skip: !_enabled);
 
-  testWidgets(
-    'captures page-only views',
-    (tester) async {
-      await pumpShot(
-        tester,
-        page(HomeScreen(profile: profile, onNavigate: (_) {})),
-      );
-      await capture(tester, '03-home');
+  testWidgets('captures page-only views', (tester) async {
+    await pumpShot(
+      tester,
+      page(HomeScreen(profile: profile, onNavigate: (_) {})),
+    );
+    await capture(tester, '03-home');
 
-      await pumpShot(tester, page(LearnScreen(profile: profile)));
-      await capture(tester, '04-learn');
+    await pumpShot(tester, page(LearnScreen(profile: profile)));
+    await capture(tester, '04-learn');
 
-      await pumpShot(tester, page(ProgressScreen(profile: profile)));
-      await capture(tester, '05-progress');
+    await pumpShot(tester, page(ProgressScreen(profile: profile)));
+    await capture(tester, '05-progress');
 
-      await pumpShot(
-        tester,
-        page(ProfileScreen(profile: profile, onEditSetup: () async {})),
-      );
-      await capture(tester, '06-profile');
-    },
-    skip: !_enabled,
-  );
+    await pumpShot(
+      tester,
+      page(ProfileScreen(profile: profile, onEditSetup: () async {})),
+    );
+    await capture(tester, '06-profile');
+  }, skip: !_enabled);
 }
 
 QuiraButton buttonLabel(WidgetTester tester, String label) {

@@ -22,7 +22,7 @@ use crate::domain::provenance::Provenance;
 /// version and a JSON input containing at least `prompt`. The result contains
 /// the generated text, token usage, latency, structural validation and, when
 /// known, estimated cost. It is a value object, not a learner-facing decision.
-pub async fn orchestrate_task<A: ModelAdapter>(
+pub async fn orchestrate_task<A: ModelAdapter + ?Sized>(
     adapter: &A,
     task: &str,
     contract_version: &str,
